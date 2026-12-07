@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install package and dev dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Lint with ruff
+        run: ruff check .
+      - name: Run Python tests
+        run: python -m pytest -q
+      - name: Assert offline quickstart CLI outputs
+        run: python tests/test_quickstart_cli.py vintagelog
+
+  worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run Worker tests
+        run: node --test worker/worker.test.mjs
+
+  packaging:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install packaging and validation tools
+        run: python -m pip install build twine pyyaml
+      - name: Build wheel and sdist
+        run: python -m build
+      - name: Check distribution metadata with twine
+        run: twine check --strict dist/*
+      - name: Validate workflow files (YAML and bash syntax)
+        run: |
+          python - <<'PY'
+          import re
+          import subprocess
+          import yaml
+          from pathlib import Path
+
+          for wf_path in (Path(".github/workflows/ci.yml"), Path("examples/collect.yml")):
+              doc = yaml.safe_load(wf_path.read_text(encoding="utf-8"))
+              assert isinstance(doc, dict), f"{wf_path}: expected mapping"
+              assert ("on" in doc or True in doc), f"{wf_path}: missing trigger key"
+              assert isinstance(doc.get("jobs"), dict) and doc["jobs"], f"{wf_path}: missing jobs"
+              for job_name, job in doc["jobs"].items():
+                  assert isinstance(job, dict) and isinstance(job.get("steps"), list), (
+                      f"{wf_path}:{job_name}: missing steps"
+                  )
+                  for step in job["steps"]:
+                      run_script = step.get("run") if isinstance(step, dict) else None
+                      if run_script and not step.get("shell"):
+                          cleaned = re.sub(r"\$\{\{.*?\}\}", "expr", run_script, flags=re.DOTALL)
+                          subprocess.run(["bash", "-n", "-c", cleaned], check=True)
+          print("workflow validation ok")
+          PY
+      - name: Smoke-test built wheel in a clean virtual environment
+        run: |
+          python -m venv /tmp/wheel-smoke
+          /tmp/wheel-smoke/bin/python -m pip install --no-deps dist/*.whl
+          /tmp/wheel-smoke/bin/vintagelog --version
+          python tests/test_quickstart_cli.py /tmp/wheel-smoke/bin/vintagelog
+      - name: Verify unpacked sdist runs full Python and Worker test suites
+        run: |
+          mkdir -p /tmp/sdist-smoke
+          tar -xzf dist/*.tar.gz -C /tmp/sdist-smoke --strip-components=1
+          python - <<'PY'
+          from pathlib import Path
+          root = Path("/tmp/sdist-smoke")
+          assert not (root / "docs/public-issues.md").exists(), "unexpected docs/public-issues.md in sdist"
+          for required in (
+              "LICENSE",
+              "README.md",
+              "CONTRIBUTING.md",
+              "SECURITY.md",
+              "CHANGELOG.md",
+              "docs/DESIGN.md",
+              "docs/DEPLOYMENT.md",
+              "docs/ROADMAP.md",
+          ):
+              assert (root / required).is_file(), f"missing expected file in sdist: {required}"
+          PY
+          python -m venv /tmp/sdist-venv
+          /tmp/sdist-venv/bin/python -m pip install "/tmp/sdist-smoke[dev]"
+          (cd /tmp/sdist-smoke && /tmp/sdist-venv/bin/python -m pytest -q && node --test worker/worker.test.mjs)

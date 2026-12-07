@@ -1,0 +1,83 @@
+# Default scheduled configuration for redistributable U.S. Treasury Fiscal Data.
+
+dataset = "vintagelog-example"
+
+[worker]
+# Optional Cloudflare Worker base URL; can also be passed via --worker or VINTAGELOG_WORKER_URL.
+# url = "https://vintagelog-worker.example.workers.dev"
+# When enabling the Worker, replace both example origins with your deployment's trusted hosts.
+allowed_origins = ["https://vintagelog-worker.example.workers.dev"]
+oidc_request_origins = ["https://oidc-runner.example.com"]
+audience = "vintagelog"
+# repository = "your-org/your-repo"
+
+[quality]
+# Scheduled UTC minutes of day (00:00 and 12:00 UTC) for workflow schedule-delay reporting.
+schedule_minutes = [0, 720]
+default_stale_after_hours = 48.0
+
+[[sources]]
+id = "treasury_avg_rates"
+provider = "U.S. Department of the Treasury (Fiscal Data)"
+# Bounded live window: each monthly release has ~17 security rows, so page[size]=100 captures
+# roughly the newest five complete monthly periods per live poll (the oldest boundary month on
+# page 1 may be partial, and coverage_truncated warns because historical pages remain). Static
+# TOML URLs cannot compute rolling date filters without a Python request_builder; use --backfill
+# (page[size]=1000, backfill_max_pages=20) to fetch full multi-page history.
+url = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/avg_interest_rates?sort=-record_date&page[size]=100"
+backfill_url = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/avg_interest_rates?sort=-record_date&page[size]=1000"
+terms_url = "https://fiscaldata.treasury.gov/api-documentation/"
+attribution = "Average Interest Rates on U.S. Treasury Securities: U.S. Department of the Treasury, Fiscal Data (https://fiscaldata.treasury.gov/)"
+cadence = "monthly"
+stale_after_hours = 960.0
+assumed_lag_hours = 168.0
+source_stale_after_hours = 960.0
+parser = "treasury_avg_rates"
+pagination = "treasury"
+max_pages = 1
+backfill_max_pages = 20
+
+[[sources.series]]
+id = "ust.avg_rate.bills"
+asset = "UST:Bills"
+unit = "percent"
+unit_norm = "fraction"
+scale = 0.01
+lo = 0.0
+hi = 30.0
+
+[[sources.series]]
+id = "ust.avg_rate.notes"
+asset = "UST:Notes"
+unit = "percent"
+unit_norm = "fraction"
+scale = 0.01
+lo = 0.0
+hi = 30.0
+
+[[sources.series]]
+id = "ust.avg_rate.bonds"
+asset = "UST:Bonds"
+unit = "percent"
+unit_norm = "fraction"
+scale = 0.01
+lo = 0.0
+hi = 30.0
+
+[[sources.series]]
+id = "ust.avg_rate.tips"
+asset = "UST:TIPS"
+unit = "percent"
+unit_norm = "fraction"
+scale = 0.01
+lo = 0.0
+hi = 30.0
+
+[[sources.series]]
+id = "ust.avg_rate.total_interest_bearing"
+asset = "UST:Total"
+unit = "percent"
+unit_norm = "fraction"
+scale = 0.01
+lo = 0.0
+hi = 30.0

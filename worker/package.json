@@ -1,0 +1,10 @@
+{
+  "name": "vintagelog-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Optional Cloudflare Worker for vintagelog (standard Web APIs only; zero runtime dependencies)",
+  "scripts": {
+    "test": "node --test worker.test.mjs"
+  }
+}

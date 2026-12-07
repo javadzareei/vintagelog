@@ -1,0 +1,25 @@
+# Opt-in only: use a private data repository or obtain the provider's permission
+# before republishing raw archives. Preserve the attribution beside displayed data.
+dataset = "vintagelog-alternative-private"
+
+[[sources]]
+id = "altme_fng"
+provider = "Alternative.me"
+url = "https://api.alternative.me/fng/?limit=10&format=json"
+backfill_url = "https://api.alternative.me/fng/?limit=0&format=json"
+terms_url = "https://alternative.me/crypto/fear-and-greed-index/"
+attribution = "Fear & Greed Index: data from alternative.me (https://alternative.me/crypto/fear-and-greed-index/)"
+cadence = "daily"
+stale_after_hours = 36.0
+assumed_lag_hours = 2.0
+source_stale_after_hours = 48.0
+parser = "altme_fng"
+
+[[sources.series]]
+id = "altme.fng"
+asset = "market:crypto"
+unit = "index_0_100"
+unit_norm = "index_0_100"
+scale = 1.0
+lo = 0.0
+hi = 100.0

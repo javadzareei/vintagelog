@@ -1,0 +1,32 @@
+# Synthetic offline quickstart configuration (no external network access needed).
+
+dataset = "vintagelog-quickstart"
+
+[[sources]]
+id = "demo_index"
+provider = "Example Synthetic Data"
+url = "https://data.example.test/v1/index"
+terms_url = "https://data.example.test/terms"
+attribution = "Synthetic quickstart series (Example Synthetic Data, CC0-1.0)"
+cadence = "daily"
+stale_after_hours = 36.0
+assumed_lag_hours = 2.0
+source_stale_after_hours = 48.0
+parser = "json_records"
+
+[sources.parser_options]
+data_path = "data"
+event_time_field = "event_time"
+event_time_format = "iso"
+published_time_field = "published_time"
+reference_period_field = "reference_period"
+
+[[sources.series]]
+id = "demo.index"
+asset = "DEMO"
+unit = "index_0_100"
+unit_norm = "index_0_100"
+scale = 1.0
+lo = 0.0
+hi = 100.0
+field = "value"

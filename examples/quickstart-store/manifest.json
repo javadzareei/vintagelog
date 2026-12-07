@@ -1,0 +1,48 @@
+{
+ "collector_commit": "quickstart",
+ "dataset": "vintagelog-quickstart",
+ "files": {
+  "README.md": {
+   "bytes": 619,
+   "sha256": "cf279ed98a55bf8d3cf90c50705abb133dcb5db0579f8f3cf7d2f801805f4e9b"
+  },
+  "obs/demo_index/2026-11.jsonl": {
+   "bytes": 2969,
+   "rows": 3,
+   "sha256": "032cb7cac4cb3030abb954f2ad86182984673278d096cdbdd0f9d33b7aecec56"
+  },
+  "quality/latest.json": {
+   "bytes": 1353,
+   "sha256": "1e095bac8c6b507ac838ecd8a76008593f17acdeadb01883a620e7994b9081d5"
+  },
+  "quality/latest.md": {
+   "bytes": 705,
+   "sha256": "6629ef17d0bd43df49fd827b3ca2e1b55f5cf3a2d0b8292b7316257960c7ff81"
+  },
+  "raw/demo_index/2026-11/ad11064db8aaa0b0d0014a763f6e28f911459408027dcd64f937df30370658d2.json.gz": {
+   "bytes": 130,
+   "sha256": "5c54545220d5c5faadc15bfb43ecb51bf623bc970f4554f9b1055d925d91542e"
+  },
+  "raw/demo_index/2026-11/ccac3dd59685c0cd987a125d40d99e4e9b25547352da3a74e5f0e1559eb720af.json.gz": {
+   "bytes": 130,
+   "sha256": "5c7cff4fb788d852c615deee1891d29ab63ee3b278310b86b3ff84cbfa6689b6"
+  },
+  "revisions/demo_index.jsonl": {
+   "bytes": 250,
+   "rows": 1,
+   "sha256": "37ad1f86c8d40da6978ce0db36b4555cbce638aec14b224e1e290f12f80f59d4"
+  },
+  "runs/2026-11.jsonl": {
+   "bytes": 1909,
+   "rows": 2,
+   "sha256": "dcaf3634c530b4abef7e42bef6c7049af475c8b1c01e1c85748d43eaa13888ad"
+  },
+  "status.json": {
+   "bytes": 1147,
+   "sha256": "da2b1fdda67f5733e0cd72852d7fa9cb24361d2c70d15593244aee8864861e55"
+  }
+ },
+ "generated_at": "2026-11-06T08:00:00.500000Z",
+ "schema_version": 2,
+ "total_bytes": 9212
+}

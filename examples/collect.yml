@@ -1,0 +1,137 @@
+name: vintagelog-collect
+
+# Scheduled collection template for vintagelog.
+#
+# Pulls new runs from an optional Cloudflare Worker (authenticated with a short-lived GitHub
+# OIDC token, no stored secret), fetches any source whose last success is older than 3 hours
+# directly from the runner as a fallback, and commits the append-only dataset to the orphan
+# branch `vintagelog-data`.
+
+on:
+  schedule:
+    - cron: "0 0,12 * * *"
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: "Fetch backfill URLs where configured"
+        type: boolean
+        default: false
+      direct:
+        description: "Fetch every source directly from this runner even if the Worker is fresh"
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: vintagelog-collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: write
+      id-token: write  # least-privilege: granted only to this job for optional Worker OIDC pull
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: code
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install vintagelog (standard library only, no dependencies)
+        working-directory: code
+        # In a standalone data repository, use: python -m pip install --no-deps "vintagelog==0.1.0"
+        run: python -m pip install --no-deps -e .
+
+      - name: Prepare data branch (vintagelog-data)
+        env:
+          READ_TOKEN: ${{ github.token }}
+        run: |
+          read_auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$READ_TOKEN" | base64 -w0)"
+          unset READ_TOKEN
+          git init -q store
+          cd store
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          set +e
+          GIT_READ_AUTH="$read_auth" git --config-env=http.https://github.com/.extraheader=GIT_READ_AUTH \
+            ls-remote --exit-code --heads origin refs/heads/vintagelog-data >/dev/null
+          ls_rc=$?
+          set -e
+          if [ "$ls_rc" -eq 0 ]; then
+            GIT_READ_AUTH="$read_auth" git --config-env=http.https://github.com/.extraheader=GIT_READ_AUTH \
+              fetch -q --depth=1 origin refs/heads/vintagelog-data
+            git checkout -q -B vintagelog-data FETCH_HEAD
+          elif [ "$ls_rc" -eq 2 ]; then
+            git symbolic-ref HEAD refs/heads/vintagelog-data
+          else
+            echo "Failed to query remote branch vintagelog-data (git ls-remote exited $ls_rc)." >&2
+            exit "$ls_rc"
+          fi
+
+      - name: Collect observations
+        id: collect
+        working-directory: code
+        env:
+          VINTAGELOG_WORKER_URL: ${{ vars.VINTAGELOG_WORKER_URL }}
+          # Set these to exact, trusted HTTPS origins before enabling Worker pulls.
+          VINTAGELOG_WORKER_ALLOWED_ORIGINS: ${{ vars.VINTAGELOG_WORKER_ALLOWED_ORIGINS }}
+          VINTAGELOG_OIDC_REQUEST_ORIGINS: ${{ vars.VINTAGELOG_OIDC_REQUEST_ORIGINS }}
+          BACKFILL: ${{ inputs.backfill }}
+          DIRECT: ${{ inputs.direct }}
+        run: |
+          args=(collect --config examples/vintagelog.toml --store ../store)
+          if [ "$BACKFILL" = true ]; then args+=(--backfill); fi
+          if [ "$DIRECT" != true ]; then args+=(--direct-if-older-h 3); fi
+          if [ -n "$VINTAGELOG_WORKER_URL" ]; then args+=(--worker "$VINTAGELOG_WORKER_URL"); fi
+          set +e
+          vintagelog "${args[@]}"
+          collect_rc=$?
+          set -e
+          echo "collect_rc=$collect_rc" >> "$GITHUB_OUTPUT"
+          if [ "$collect_rc" -eq 2 ]; then
+            echo "Store integrity verification failed; refusing to commit." >&2
+            exit "$collect_rc"
+          fi
+
+      - name: Verify manifest
+        working-directory: code
+        run: vintagelog verify --store ../store
+
+      - name: Commit and push data branch (including failure audit)
+        working-directory: store
+        env:
+          PUSH_TOKEN: ${{ github.token }}
+        run: |
+          push_token="$PUSH_TOKEN"
+          unset PUSH_TOKEN
+          git add -A -- ':!.vintagelog.lock'
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -q -m "vintagelog: ${GITHUB_EVENT_NAME} run, collector ${GITHUB_SHA::12}"
+            GIT_PUSH_AUTH="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$push_token" | base64 -w0)" \
+              git --config-env=http.https://github.com/.extraheader=GIT_PUSH_AUTH push -q origin HEAD:refs/heads/vintagelog-data
+          fi
+          if [ -f quality/latest.md ]; then
+            {
+              echo "dataset version: vintagelog-data@$(git rev-parse HEAD 2>/dev/null || echo unborn)"
+              echo
+              cat quality/latest.md
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Fail if any requested source produced no usable data
+        if: steps.collect.outputs.collect_rc != '0'
+        env:
+          COLLECT_RC: ${{ steps.collect.outputs.collect_rc }}
+        run: |
+          echo "Collection exited with status $COLLECT_RC (audit committed to data branch)." >&2
+          exit "$COLLECT_RC"

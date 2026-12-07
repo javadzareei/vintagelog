@@ -1,0 +1,74 @@
+{
+ "generated_at": "2026-11-06T08:00:00.500000Z",
+ "never_collected_sources": [],
+ "never_succeeded_sources": [],
+ "runs": {
+  "by_trigger": {
+   "manual": 1,
+   "schedule": 1
+  },
+  "count": 2,
+  "first": "2026-11-05T12:00:00.250000Z",
+  "last": "2026-11-06T08:00:00.500000Z",
+  "max_clock_skew_s": 0.0,
+  "per_source": {
+   "demo_index": {
+    "ok": 2
+   }
+  },
+  "recent_failures": [],
+  "schedule_delay": {
+   "worker": {
+    "n": 0
+   },
+   "workflow": {
+    "n": 0
+   }
+  }
+ },
+ "series": {
+  "demo.index": {
+   "attribution": "Synthetic quickstart series (Example Synthetic Data, CC0-1.0)",
+   "backfill_events": 1,
+   "cadence": "daily",
+   "daily_missing": {
+    "count": 0,
+    "dates": []
+   },
+   "event_time_of_day": {
+    "00:00": 2
+   },
+   "events": 2,
+   "first_event": "2026-11-04T00:00:00Z",
+   "forward_events": 1,
+   "issues": {},
+   "last_event": "2026-11-05T00:00:00Z",
+   "observed_lag": {
+    "max_s": 115200.5,
+    "median_s": 115200.5,
+    "min_s": 115200.5,
+    "n": 1,
+    "p90_s": 115200.5
+   },
+   "revised_events": 1,
+   "rows": 3,
+   "validation": {
+    "ok": 2
+   }
+  }
+ },
+ "stale_sources": [],
+ "storage": {
+  "bytes_by_dir": {
+   "(top)": 2945,
+   "obs": 2969,
+   "quality": 1944,
+   "raw": 260,
+   "revisions": 250,
+   "runs": 1909
+  },
+  "bytes_per_day_so_far": 10277,
+  "total_bytes": 10277
+ },
+ "worker": null
+}

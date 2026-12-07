@@ -1,0 +1,7 @@
+include LICENSE README.md CONTRIBUTING.md SECURITY.md CHANGELOG.md pyproject.toml .gitignore .github/workflows/ci.yml
+include docs/DESIGN.md docs/DEPLOYMENT.md docs/ROADMAP.md
+recursive-include examples *
+recursive-include tests *.py
+recursive-include worker *.js *.mjs *.json
+exclude docs/public-issues.md
+global-exclude __pycache__ *.py[cod] *.tmp
