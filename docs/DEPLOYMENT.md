@@ -39,7 +39,7 @@ Each `[[sources]]` entry defines one upstream endpoint and one or more logical `
 - Required metadata: `id` (safe single-segment path name matching `[A-Za-z0-9_.-]+`, never `.` or `..`), `provider`, `url` (must be `https://` with no embedded credentials), `terms_url`, `attribution`, `parser`, and at least one `[[sources.series]]`.
 - Timing and quality fields:
   - `cadence`: `"daily"`, `"monthly"`, `"quarterly"`, or `"snapshot"`.
-  - `assumed_lag_hours`: non-negative lag used **only** as an estimate for backfilled history under `basis="assumed"`.
+  - `assumed_lag_hours`: optional non-negative lag used **only** as an estimate for backfilled history under `basis="assumed"`. When omitted, only an explicit publication timestamp can make a backfilled row eligible before its receipt. An explicit zero opts into using event time when no publication timestamp is present.
   - `stale_after_hours`: age threshold for flagging a newest live observation with `"stale"` in `issues`.
   - `source_stale_after_hours`: age threshold for `vintagelog check --fail-on-stale`.
 - Bounded pagination: set `pagination = "treasury"`, `max_pages`, and `backfill_max_pages` for paginated APIs such as U.S. Treasury Fiscal Data. Note that `worker/worker.js` fetches only a single configured URL per source without following pagination links; Worker replays cap pagination at 1 page (recording `coverage_truncated` warnings if more pages remain), so use direct runner collection or `--backfill` for multi-page history.

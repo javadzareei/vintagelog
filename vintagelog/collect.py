@@ -9,7 +9,9 @@ Times on every stored observation (all UTC, ISO-8601):
   available_time          when a user could have known it (equal to first_observed_time)
   assumed_available_time  estimate for historical analysis only: for backfilled rows (explicit
                           backfill or older valid rows in a multi-row response),
-                          min(max(event_time + source.assumed_lag, published_time), received_at);
+                          min(max(event_time + configured lag, published_time), received_at);
+                          when only publication is known, use it (bounded by event/receipt);
+                          with neither an explicit lag nor publication, use the receipt time;
                           for live newest valid observations (and failed rows), equal to received_at
 
 One failing source never aborts the remaining sources. Values are never overwritten: changes in
@@ -453,8 +455,8 @@ def collect_source(
 
         page_rx_iso = iso(page_rx)
         assert page_rx_iso is not None
-        if late:
-            lower = event_dt + spec.assumed_lag
+        if late and (spec.assumed_lag is not None or obs.get("published_time")):
+            lower = event_dt + (spec.assumed_lag or timedelta(0))
             if obs.get("published_time"):
                 pub_dt = parse_utc(str(obs["published_time"]))
                 lower = max(lower, pub_dt)

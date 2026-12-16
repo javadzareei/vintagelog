@@ -84,7 +84,7 @@ When a source returns a batch of observations at `received_at`:
    - the row is a valid older historical entry (`event_time < valid_newest_for_series`) in a multi-row response (`backfill_provenance = "historical_in_batch"`).
 4. A genuinely delayed live newest valid observation (`received_at - event_time > source.stale_after`) is flagged with `"stale"` in `issues`, **not** marked as `backfill = true`: its `assumed_available_time` remains `received_at` so a live publication outage is never silently backdated.
 5. For `backfill = true` rows, explicit `published_time` (when present) acts as a lower bound on assumed availability:
-   `assumed_available_time = min(max(event_time + source.assumed_lag, published_time), received_at)`.
+   When a lag or publication timestamp is explicit, estimate availability from the later of the event plus the configured lag (or the event itself) and the publication time, capped at receipt. With neither, use receipt time.
    Contradictory provider clocks (`published_time < event_time` or `published_time > received_at`) are flagged with `"published_before_event"` and `"published_after_received"` in `issues`.
 6. `available_time` is **always** `first_observed_time` (never backdated).
 

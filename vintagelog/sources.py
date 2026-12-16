@@ -126,7 +126,7 @@ class Source:
     backfill_url: str | None = None
     cadence: str = "snapshot"
     stale_after: timedelta = timedelta(hours=36)
-    assumed_lag: timedelta = timedelta(0)
+    assumed_lag: timedelta | None = None
     source_stale_after: timedelta = timedelta(hours=48)
     headers: tuple[tuple[str, str], ...] = ()
     request_builder: RequestBuilder | None = None
@@ -147,7 +147,7 @@ class Source:
             raise ValueError(f"Source {self.id!r}: cadence must be one of {sorted(VALID_CADENCES)}")
         if not self.series:
             raise ValueError(f"Source {self.id!r}: must declare at least one series")
-        if self.assumed_lag < timedelta(0):
+        if self.assumed_lag is not None and self.assumed_lag < timedelta(0):
             raise ValueError(f"Source {self.id!r}: assumed_lag must be non-negative")
         if self.stale_after < timedelta(0):
             raise ValueError(f"Source {self.id!r}: stale_after must be non-negative")
@@ -679,9 +679,12 @@ def load_config(path: Path) -> Config:
             src_raw.get("stale_after_hours", 36.0),
             label=f"Source {src_id!r}: stale_after_hours",
         )
-        assumed_lag_h = _check_finite_number(
-            src_raw.get("assumed_lag_hours", 0.0),
-            label=f"Source {src_id!r}: assumed_lag_hours",
+        assumed_lag_h = (
+            _check_finite_number(
+                src_raw["assumed_lag_hours"], label=f"Source {src_id!r}: assumed_lag_hours"
+            )
+            if "assumed_lag_hours" in src_raw
+            else None
         )
         source_stale_h = _check_finite_number(
             src_raw.get("source_stale_after_hours", default_stale_h),
@@ -692,7 +695,7 @@ def load_config(path: Path) -> Config:
             ("assumed_lag_hours", assumed_lag_h),
             ("source_stale_after_hours", source_stale_h),
         ):
-            if val < 0:
+            if val is not None and val < 0:
                 raise ValueError(f"Source {src_id!r}: {field_name} must be finite and non-negative")
         max_pages = src_raw.get("max_pages", 1)
         backfill_max_pages = src_raw.get("backfill_max_pages")
@@ -716,7 +719,7 @@ def load_config(path: Path) -> Config:
             attribution=str(src_raw["attribution"]),
             cadence=str(src_raw.get("cadence", "snapshot")),
             stale_after=timedelta(hours=stale_h),
-            assumed_lag=timedelta(hours=assumed_lag_h),
+            assumed_lag=timedelta(hours=assumed_lag_h) if assumed_lag_h is not None else None,
             source_stale_after=timedelta(hours=source_stale_h),
             series=series_items,
             parse=parser,
