@@ -353,15 +353,16 @@ class VL04RegressionsTest(unittest.TestCase):
             }
         ).encode("utf-8")
 
+        pulled_at = datetime(2026, 11, 6, 12, 1, tzinfo=UTC)
         done = collect.pull_worker(
             store,
             reg,
             "https://worker.example",
             worker_allowed_origins=["https://worker.example"],
             collector_commit="abc",
-            get=lambda u, **_k: http.FetchResult(url=u, status=200, body=payload, received_at=T0),
+            get=lambda u, **_k: http.FetchResult(url=u, status=200, body=payload, received_at=pulled_at),
             token=lambda: "a.b.c",
-            now=lambda: T0,
+            now=lambda: pulled_at,
         )
         self.assertEqual(len(done), 2)
         w = store.status()["worker"]

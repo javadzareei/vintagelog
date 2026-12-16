@@ -839,7 +839,7 @@ def ingest_worker_run(
         if spec is None:
             ignored.append(str(src_id))
             continue
-        res = landing.replay(src)
+        res = landing.replay(src, now=now)
         entries.append(
             collect_source(
                 store,

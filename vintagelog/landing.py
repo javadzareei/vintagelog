@@ -18,7 +18,7 @@ import os
 import re
 import urllib.parse
 from collections.abc import Callable, Collection, Mapping
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from vintagelog._time import parse_utc
@@ -29,6 +29,7 @@ DEFAULT_AUDIENCE = "vintagelog"
 TRIGGER = "cloudflare-cron"
 RUN_ID = re.compile(r"^\d{8}T\d{6}Z(?:-(?:\d{6}-)?[0-9a-f]{4,32})?$")
 MAX_PAGES = 100
+MAX_CLOCK_SKEW = timedelta(seconds=5)
 MAX_CONTINUATION_LENGTH = 4096
 WIRE_BUDGET_BYTES = MAX_BYTES
 
@@ -332,7 +333,7 @@ def _parse_iso_boundary(value: Any, field_name: str) -> tuple[datetime | None, s
         return None, f"worker: invalid {field_name}"
 
 
-def replay(src: Mapping[str, Any]) -> FetchResult:
+def replay(src: Mapping[str, Any], *, now: datetime | None = None) -> FetchResult:
     """Convert one Worker source record into a ``FetchResult``, validating fields and body SHA-256."""
     if not isinstance(src, Mapping):
         return FetchResult(url="", error="worker: source record is not an object")
@@ -351,6 +352,8 @@ def replay(src: Mapping[str, Any]) -> FetchResult:
     ct_str = raw_ct if isinstance(raw_ct, str) else None
 
     rx_dt, rx_err = _parse_iso_boundary(src.get("received_at"), "received_at")
+    if rx_dt is not None and rx_dt - (now or datetime.now(UTC)) > MAX_CLOCK_SKEW:
+        rx_dt, rx_err = None, "worker: received_at is in the future"
     sd_dt, sd_err = _parse_iso_boundary(src.get("server_date"), "server_date")
 
     attempts_list: list[Attempt] = []

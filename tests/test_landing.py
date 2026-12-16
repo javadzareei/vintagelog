@@ -181,6 +181,18 @@ class WorkerPathTest(unittest.TestCase):
         workflow = (REPO / "examples/collect.yml").read_text(encoding="utf-8")
         self.assertIn("vintagelog-data", workflow)
 
+    def test_worker_clock_skew_is_bounded_per_source(self) -> None:
+        rec = worker_run(self.registry, T0, answers((200, self.fng), (200, self.metrics)))
+        now = T0 + timedelta(seconds=1)
+        rec["sources"][0]["received_at"] = _iso(now + timedelta(seconds=5))
+        rec["sources"][1]["received_at"] = _iso(now + H3)
+        store = Store(self.root)
+        run = collect.ingest_worker_run(store, self.registry, rec, collector_commit=None, now=now)
+        first, second = run["sources"]
+        self.assertIsNone(first["error"])
+        self.assertEqual(second["error"], "worker: received_at is in the future")
+        self.assertEqual({row["available_time"] for row in store.observations()}, {first["received_at"]})
+
     def test_a_worker_run_gives_the_same_rows_as_a_direct_fetch(self) -> None:
         rec = worker_run(self.registry, T0, answers((200, self.fng), (200, self.metrics)))
         fetcher = self.direct_answers()
