@@ -147,6 +147,11 @@ class Source:
             raise ValueError(f"Source {self.id!r}: cadence must be one of {sorted(VALID_CADENCES)}")
         if not self.series:
             raise ValueError(f"Source {self.id!r}: must declare at least one series")
+        series_ids: set[str] = set()
+        for spec in self.series:
+            if spec.series in series_ids:
+                raise ValueError(f"Source {self.id!r}: duplicate series id {spec.series!r}")
+            series_ids.add(spec.series)
         if self.assumed_lag is not None and self.assumed_lag < timedelta(0):
             raise ValueError(f"Source {self.id!r}: assumed_lag must be non-negative")
         if self.stale_after < timedelta(0):

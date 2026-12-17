@@ -4,6 +4,8 @@ All notable changes to `vintagelog` will be documented in this file.
 
 ## Unreleased
 
+- Source definitions reject duplicate series IDs within one source, naming the source and repeated ID before collection can create false revisions. This applies to TOML and Python source definitions.
+
 Point-in-time fixes. Stores written by earlier versions read as before, except where noted.
 
 - The Worker now marks oversized sources as failed before saving a run, preserving smaller responses that fit the delivery budget.
