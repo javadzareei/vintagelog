@@ -8,8 +8,10 @@ entry points in the ``vintagelog.sources`` group. Every source must declare an e
 
 from __future__ import annotations
 
+import csv
 import importlib
 import importlib.metadata
+import io
 import json
 import math
 import tomllib
@@ -435,6 +437,38 @@ def parse_treasury_avg_rates(body: bytes, received_at: datetime) -> list[dict[st
     return out
 
 
+def parse_ecb_eur_usd(body: bytes, received_at: datetime) -> list[dict[str, Any]]:
+    """Parse the ECB's daily USD-per-EUR reference rate in SDMX CSV form."""
+    del received_at
+    out: list[dict[str, Any]] = []
+    try:
+        reader = csv.DictReader(io.StringIO(body.decode("utf-8-sig"), newline=""), strict=True)
+        if not {"KEY", "TIME_PERIOD", "OBS_VALUE"}.issubset(reader.fieldnames or ()):
+            raise ParseError("ECB CSV is missing required columns")
+        for item in reader:
+            if item["KEY"] != "EXR.D.USD.EUR.SP00.A":
+                raise ParseError("unexpected ECB reference-rate series key")
+            value = item["OBS_VALUE"]
+            if value is None:
+                raise ParseError("incomplete ECB CSV observation")
+            if not value.strip():
+                continue
+            event = _date_to_utc(item["TIME_PERIOD"])
+            out.append(
+                {
+                    "series": "ecb.exr.usd_per_eur",
+                    "asset": "EUR/USD",
+                    "event_time": iso_event(event),
+                    "reference_period": event.date().isoformat(),
+                    "published_time": None,
+                    "value": value,
+                }
+            )
+    except (UnicodeDecodeError, csv.Error) as exc:
+        raise ParseError("invalid ECB SDMX CSV") from exc
+    return out
+
+
 def make_json_records_parser(series_list: tuple[Series, ...], options: Mapping[str, Any]) -> Parser:
     """Build a declarative JSON parser from TOML ``parser_options`` and declared ``series``.
 
@@ -570,6 +604,7 @@ def treasury_next_page(body: bytes, current_url: str) -> tuple[str | None, dict[
 
 BUILTIN_PARSERS: dict[str, Parser] = {
     "altme_fng": parse_altme_fng,
+    "ecb_eur_usd": parse_ecb_eur_usd,
     "treasury_avg_rates": parse_treasury_avg_rates,
 }
 

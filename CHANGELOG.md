@@ -4,6 +4,8 @@ All notable changes to `vintagelog` will be documented in this file.
 
 ## Unreleased
 
+- Added an opt-in SDMX CSV example for the ECB daily USD-per-EUR reference rate.
+
 - Daily queries now sweep receipt eligibility times instead of rebuilding every vintage for every day.
 
 Point-in-time fixes. Stores written by earlier versions read as before, except where noted.

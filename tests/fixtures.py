@@ -238,3 +238,12 @@ class FakeFetcher:
         else:
             r.error = f"HTTP {status}"
         return r
+
+
+def ecb_eur_usd_body() -> bytes:
+    """Return synthetic rows with both an observed rate and a missing observation."""
+    return (
+        b"\xef\xbb\xbfKEY,TIME_PERIOD,OBS_VALUE,OBS_COM\r\n"
+        b'EXR.D.USD.EUR.SP00.A,2026-10-29,1.234567,"synthetic, not ECB data"\r\n'
+        b"EXR.D.USD.EUR.SP00.A,2026-10-30,,\r\n"
+    )

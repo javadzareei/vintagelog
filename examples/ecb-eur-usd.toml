@@ -1,0 +1,25 @@
+# Opt-in ECB daily USD per EUR reference rate; no credentials or backfill.
+# The date is an observation period, not a verified publication timestamp.
+dataset = "vintagelog-ecb-example"
+
+[[sources]]
+id = "ecb_eur_usd"
+provider = "European Central Bank"
+url = "https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?format=csvdata&lastNObservations=30"
+terms_url = "https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html"
+attribution = "ECB statistics: European Central Bank, euro foreign exchange reference rates (EXR.D.USD.EUR.SP00.A)."
+cadence = "daily"
+# Weekends and ECB closing days have no observation.
+stale_after_hours = 120.0
+parser = "ecb_eur_usd"
+
+[sources.headers]
+Accept = "text/csv"
+
+[[sources.series]]
+id = "ecb.exr.usd_per_eur"
+asset = "EUR/USD"
+unit = "USD/EUR"
+unit_norm = "USD/EUR"
+scale = 1.0
+lo = 0.0
