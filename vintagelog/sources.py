@@ -86,12 +86,37 @@ Parser = Callable[[bytes, datetime], list[dict[str, Any]]]
 NextPage = Callable[[bytes, str], tuple[str | None, dict[str, Any] | None]]
 
 
+def _split_url(url: str) -> urllib.parse.SplitResult | None:
+    """Split ``url``, returning None for whitespace, a bad port, or a malformed host."""
+    if not isinstance(url, str) or any(ch.isspace() for ch in url):
+        return None
+    try:
+        parts = urllib.parse.urlsplit(url)
+        _ = parts.port  # raises ValueError for an out-of-range port
+        _ = parts.hostname
+    except ValueError:
+        return None
+    return parts
+
+
 def _validate_https_url(url: str, *, label: str) -> None:
     if not isinstance(url, str) or not url.startswith("https://"):
         raise ValueError(f"{label} must use https://")
-    u = urllib.parse.urlsplit(url)
-    if u.scheme != "https" or not u.hostname or u.username or u.password or u.fragment:
+    u = _split_url(url)
+    if u is None or u.scheme != "https" or not u.hostname or u.username or u.password or u.fragment:
         raise ValueError(f"{label} must be a valid https:// URL without embedded credentials")
+
+
+def _validate_terms_url(url: str, *, label: str) -> None:
+    u = _split_url(url) if isinstance(url, str) else None
+    if (
+        u is None
+        or u.scheme not in ("http", "https")
+        or not u.hostname
+        or u.username
+        or u.password
+    ):
+        raise ValueError(f"{label} must be a valid HTTP(S) URL")
 
 
 def _normalize_origin(url: str, *, label: str) -> str:
@@ -139,8 +164,7 @@ class Source:
         _validate_https_url(self.url, label=f"Source {self.id!r}: url")
         if self.backfill_url is not None:
             _validate_https_url(self.backfill_url, label=f"Source {self.id!r}: backfill_url")
-        if not (self.terms_url.startswith("https://") or self.terms_url.startswith("http://")):
-            raise ValueError(f"Source {self.id!r}: terms_url must be a valid HTTP(S) URL")
+        _validate_terms_url(self.terms_url, label=f"Source {self.id!r}: terms_url")
         if not self.attribution or not self.attribution.strip():
             raise ValueError(f"Source {self.id!r}: attribution must be non-empty")
         if self.cadence not in VALID_CADENCES:
