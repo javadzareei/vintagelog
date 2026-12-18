@@ -42,6 +42,7 @@ Each `[[sources]]` entry defines one upstream endpoint and one or more logical `
   - `assumed_lag_hours`: non-negative lag used **only** as an estimate for backfilled history under `basis="assumed"`. Leave it out when you have no evidence for a lag: backfilled rows are then dated from `published_time`, or from the time they were received, never from `event_time`. Set `0` only if values really are public at their `event_time`.
   - `stale_after_hours`: age threshold for flagging a newest live observation with `"stale"` in `issues`.
   - `source_stale_after_hours`: age threshold for `vintagelog check --fail-on-stale`.
+  - `deadline_s`: optional limit in seconds on all pages and retries of one source in one run (default `600`). A page that would start after it is not fetched, and the source is reported as failed.
 - Bounded pagination: set `pagination = "treasury"`, `max_pages`, and `backfill_max_pages` for paginated APIs such as U.S. Treasury Fiscal Data. Note that `worker/worker.js` fetches only a single configured URL per source without following pagination links; Worker replays cap pagination at 1 page (recording `coverage_truncated` warnings if more pages remain), so use direct runner collection or `--backfill` for multi-page history.
 - Custom parsers: use built-in `"altme_fng"` / `"treasury_avg_rates"`, declarative `"json_records"` with `[sources.parser_options]`, a `"my_module:parse_fn"` import path, or a Python entry point in the `"vintagelog.sources"` group.
 
@@ -86,7 +87,7 @@ All Worker configuration is read from environment variables:
 | `OIDC_ISSUER` | Optional | Trusted HTTPS OIDC issuer origin (default: `"https://token.actions.githubusercontent.com"`). |
 | `OIDC_MAX_TOKEN_AGE_S` | Optional | Maximum allowed age of the JWT from `iat`, in seconds (clock-skew leeway is `60` seconds). |
 | `JWKS_TTL_S` | Optional | JWKS cache TTL in seconds, clamped to `[1, 86400]` (default: `3600`). |
-| `KEEP_S` | Optional | KV entry retention TTL in seconds; must be an integer `>= 60` (default: `7776000` = 90 days). |
+| `KEEP_S` | Optional | KV entry retention TTL in seconds; must be an integer `>= 60` (default: `7776000` = 90 days). Pull more often than this, or runs expire before the collector reads them. |
 | `USER_AGENT` | Optional | Custom HTTP `User-Agent` header for upstream fetches. |
 
 ### Connecting GitHub Actions to the Worker

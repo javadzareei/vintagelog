@@ -26,6 +26,13 @@ Point-in-time fixes. Stores written by earlier versions read as before, except w
 - When hard links are not available, a raw archive that already exists is compared with the new body instead of failing with `FileExistsError`.
 - `manifest.json` entries take size, digest and row count from one read of each file.
 - Direct collection now refuses redirects by default, matching the Worker: a configured source whose URL redirects will fail until its URL is updated to the final destination.
+- `status.json` is updated from the runs appended since the last update (it records the offsets reached in `runs_read`) instead of reading the whole run history on every collection.
+- A `Retry-After` longer than 60 seconds (`fetch(..., max_wait_s=...)`) now ends that source's retries for the run instead of being shortened to 60 seconds and retried early. The Worker does the same.
+- Each source has a deadline across all its pages and retries, 10 minutes by default (`Source(deadline=...)`, TOML `deadline_s`). The Worker applies the same limit per source.
+- The Worker fetches at most six sources at once and sizes `GET /runs` pages without re-encoding the whole page for every record.
+- `GET /runs` lists keys under `run/` that are not run ids in `invalid_keys`, and `pull_worker` keeps them in `status.json` under `worker.invalid_keys`.
+- `pull_worker(..., cursor_overlap=timedelta(0))` warns that a run which becomes visible late in KV can be missed.
+- `worker/fetch-policy-vectors.json` holds retry cases that the Python fetcher and the Worker both run in their tests.
 
 ## 0.1.2 — 2026-12-16
 

@@ -7,7 +7,7 @@ import { dirname, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import worker, { DEFAULT_USER_AGENT, PACKAGE_VERSION, VERSION } from "./worker.js";
+import worker, { DEFAULT_USER_AGENT, PACKAGE_VERSION, VERSION, fetchSource } from "./worker.js";
 
 const FNG = "https://api.alternative.me/fng/?limit=10&format=json";
 const TREASURY = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/avg_interest_rates?sort=-record_date&page[size]=20";
@@ -1185,3 +1185,120 @@ test("VL-07: fetchSource and fetchJwks stop streaming and cancel once response e
   assert.equal(jwksCanceled, true, "expected oversized JWKS stream to be canceled");
 });
 
+
+// --- Shared retry policy (worker/fetch-policy-vectors.json, also run by tests/test_fetch_policy.py) ---
+
+const VECTORS = JSON.parse(
+  readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "fetch-policy-vectors.json"), "utf8"),
+);
+
+function vectorDeps(responses, extra = {}) {
+  let t = T0;
+  const sleeps = [];
+  let i = 0;
+  return {
+    sleeps,
+    d: {
+      fetch: async () => {
+        const r = responses[Math.min(i++, responses.length - 1)];
+        if (r.network_error) throw new TypeError("network down");
+        const headers = r.retry_after ? { "Retry-After": r.retry_after } : {};
+        return new Response(r.status === 200 ? "{}" : "", { status: r.status, headers });
+      },
+      sleep: async (ms) => {
+        sleeps.push(ms);
+        t += ms;
+      },
+      now: () => new Date(t),
+      random: () => 0,
+      ...extra,
+    },
+  };
+}
+
+for (const c of VECTORS.cases) {
+  test(`fetch policy: ${c.name}`, async () => {
+    const extra = c.deadline_s ? { sourceDeadlineMs: c.deadline_s * 1000 } : {};
+    const { d, sleeps } = vectorDeps(c.responses, extra);
+    const out = await fetchSource({ id: "s", url: FNG, headers: {} }, TEST_USER_AGENT, d);
+    assert.deepEqual(out.attempts.map((a) => a.status), c.expect.statuses);
+    assert.deepEqual(sleeps.map((ms) => ms / 1000), c.expect.sleeps_s);
+    assert.equal(out.error === null && out.http_status === 200, c.expect.ok);
+    if (c.expect.error !== undefined) assert.equal(out.error, c.expect.error);
+  });
+}
+
+test("the deadline also shortens the attempt timeout", async () => {
+  const seen = [];
+  const { d } = vectorDeps([{ status: 200 }], { sourceDeadlineMs: 5000 });
+  const inner = d.fetch;
+  d.fetch = async (url, init) => {
+    seen.push(init.signal);
+    return inner(url, init);
+  };
+  const out = await fetchSource({ id: "s", url: FNG, headers: {} }, TEST_USER_AGENT, d);
+  assert.equal(out.http_status, 200);
+  assert.equal(seen.length, 1);
+  assert.ok(seen[0] instanceof AbortSignal);
+});
+
+test("collection fetches at most six sources at a time", async () => {
+  const many = Array.from({ length: 15 }, (_, i) => [`src_${i}`, `${FNG}&n=${i}`]);
+  let active = 0;
+  let peak = 0;
+  const { env } = makeEnv({}, { sources: many });
+  env.TEST_DEPS = {
+    ...env.TEST_DEPS,
+    fetch: async () => {
+      active++;
+      peak = Math.max(peak, active);
+      await new Promise((r) => setTimeout(r, 2));
+      active--;
+      return new Response("{}", { status: 200 });
+    },
+  };
+  await worker.scheduled({ cron: "0 * * * *", scheduledTime: T0 }, env, { waitUntil() {} });
+  assert.ok(peak > 1, `peak ${peak}`);
+  assert.ok(peak <= 6, `peak ${peak}`);
+});
+
+test("GET /runs names stored keys that are not run ids", async () => {
+  const { env, kv, keys } = await servingEnv();
+  await kv.put("run/not-a-run-id", "{}");
+  await kv.put("run/20261107T000000Z/extra", "{}");
+  const token = await jwt(keys.privateKey);
+  const doc = await (await get(env, "/runs", token)).json();
+  assert.deepEqual(doc.runs.map((x) => x.run_id), ["20261105T000000Z", "20261105T120000Z", "20261106T000000Z"]);
+  assert.deepEqual([...doc.invalid_keys].sort(), ["run/20261107T000000Z/extra", "run/not-a-run-id"]);
+});
+
+test("GET /runs leaves invalid_keys out when every key is a run id", async () => {
+  const { env, keys } = await servingEnv();
+  const doc = await (await get(env, "/runs", await jwt(keys.privateKey))).json();
+  assert.equal("invalid_keys" in doc, false);
+});
+
+test("GET /runs sizes a page without re-encoding it for every record", async () => {
+  const { env, kv, keys } = await servingEnv();
+  for (let i = 0; i < 40; i++) {
+    const id = `20261108T00${String(i).padStart(2, "0")}00Z`;
+    await kv.put(`run/${id}`, JSON.stringify({ run_id: id, sources: [], pad: "x".repeat(2000) }));
+  }
+  const token = await jwt(keys.privateKey);
+  const realStringify = JSON.stringify;
+  let encoded = 0;
+  JSON.stringify = (...args) => {
+    const out = realStringify(...args);
+    if (typeof out === "string") encoded += out.length;
+    return out;
+  };
+  let body;
+  try {
+    body = await (await get(env, "/runs", token)).text();
+  } finally {
+    JSON.stringify = realStringify;
+  }
+  assert.equal(JSON.parse(body).runs.length, 32);
+  // Re-encoding the growing page once per record would encode about 16 times the page.
+  assert.ok(encoded < body.length * 4, `encoded ${encoded} bytes for a ${body.length}-byte page`);
+});

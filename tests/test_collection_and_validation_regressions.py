@@ -675,17 +675,18 @@ class VL04RegressionsTest(unittest.TestCase):
                 received_at=datetime(2026, 11, 6, 10, 0, tzinfo=UTC),
             )
 
-        collect.pull_worker(
-            store,
-            reg,
-            "https://worker.example",
-            worker_allowed_origins=["https://worker.example"],
-            collector_commit="abc",
-            get=_fake_get,
-            token=lambda: "a.b.c",
-            now=lambda: datetime(2026, 11, 6, 10, 0, tzinfo=UTC),
-            cursor_overlap=timedelta(0),
-        )
+        with self.assertWarnsRegex(UserWarning, "cursor_overlap=0"):
+            collect.pull_worker(
+                store,
+                reg,
+                "https://worker.example",
+                worker_allowed_origins=["https://worker.example"],
+                collector_commit="abc",
+                get=_fake_get,
+                token=lambda: "a.b.c",
+                now=lambda: datetime(2026, 11, 6, 10, 0, tzinfo=UTC),
+                cursor_overlap=timedelta(0),
+            )
         self.assertEqual(pulled_urls, [f"https://worker.example/runs?after={hw_id}"])
 
         older = "20261105T100000Z-000000-abcdef12"

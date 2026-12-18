@@ -133,6 +133,7 @@ class Source:
     max_pages: int = 1
     backfill_max_pages: int | None = None
     next_page: NextPage | None = None
+    deadline: timedelta | None = timedelta(minutes=10)
 
     def __post_init__(self) -> None:
         validate_source_id(self.id)
@@ -161,6 +162,10 @@ class Source:
             or self.backfill_max_pages < 1
         ):
             raise ValueError(f"Source {self.id!r}: backfill_max_pages must be a positive integer")
+        if self.deadline is not None and (
+            not isinstance(self.deadline, timedelta) or self.deadline <= timedelta(0)
+        ):
+            raise ValueError(f"Source {self.id!r}: deadline must be a positive timedelta or None")
 
     def build_request(self, *, backfill: bool = False) -> RequestSpec:
         """Build the HTTPS GET request for this source (live or backfill)."""
@@ -698,6 +703,13 @@ def load_config(path: Path) -> Config:
                 raise ValueError(f"Source {src_id!r}: {field_name} must be finite and non-negative")
         max_pages = src_raw.get("max_pages", 1)
         backfill_max_pages = src_raw.get("backfill_max_pages")
+        deadline: timedelta | None = Source.deadline
+        if "deadline_s" in src_raw:
+            deadline_raw = src_raw["deadline_s"]
+            deadline_val = _check_finite_number(deadline_raw, label=f"Source {src_id!r}: deadline_s")
+            if deadline_val <= 0:
+                raise ValueError(f"Source {src_id!r}: deadline_s must be positive")
+            deadline = timedelta(seconds=deadline_val)
         pagination_ref = src_raw.get("pagination")
         next_page: NextPage | None = None
         if pagination_ref is None:
@@ -726,6 +738,7 @@ def load_config(path: Path) -> Config:
             max_pages=max_pages,
             backfill_max_pages=backfill_max_pages,
             next_page=next_page,
+            deadline=deadline,
         )
         registry.register(source)
 

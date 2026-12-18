@@ -1054,6 +1054,41 @@ class Store:
             for f in sorted(base.glob("*.jsonl")):
                 yield from read_jsonl(f)
 
+    def runs_since(
+        self, offsets: Mapping[str, Any]
+    ) -> tuple[list[dict[str, Any]], dict[str, int]]:
+        """Return run records appended after ``offsets`` and the new offsets.
+
+        ``offsets`` maps a ``runs/`` file name to the number of bytes already read from it.
+        A file is read again from the start when its offset is not a whole number, lies past
+        the end of the file, or does not fall just after a newline. Only complete lines are
+        read, so the returned offsets always end on a record boundary.
+        """
+        base = self.root / "runs"
+        records: list[dict[str, Any]] = []
+        new_offsets: dict[str, int] = {}
+        if not base.is_dir():
+            return records, new_offsets
+        for f in sorted(base.glob("*.jsonl")):
+            start = offsets.get(f.name, 0)
+            if isinstance(start, bool) or not isinstance(start, int) or start < 0:
+                start = 0
+            with f.open("rb") as fh:
+                size = os.fstat(fh.fileno()).st_size
+                if start > size:
+                    start = 0
+                elif start > 0:
+                    fh.seek(start - 1)
+                    if fh.read(1) != b"\n":
+                        start = 0
+                fh.seek(start)
+                data = fh.read()
+            end = data.rfind(b"\n") + 1
+            text = data[:end].decode("utf-8")
+            records.extend(_parse_jsonl(iter(text.splitlines()), f))
+            new_offsets[f.name] = start + end
+        return records, new_offsets
+
     def status(self) -> dict[str, Any]:
         """Return the parsed ``status.json`` document, or an empty skeleton if absent."""
         p = self.root / "status.json"

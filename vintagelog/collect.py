@@ -24,7 +24,9 @@ from __future__ import annotations
 import json
 import os
 import platform
+import time
 import urllib.parse
+import warnings
 from collections.abc import Callable, Collection, Mapping, Sequence, Set
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -40,6 +42,7 @@ from vintagelog.store import Store, StoreIntegrityError, _locked_write, hydrate_
 
 Fetcher = Callable[..., FetchResult]
 _MAX_STORED_OUTCOMES = 500
+_MAX_INVALID_KEYS = 100
 DEFAULT_CURSOR_OVERLAP = timedelta(minutes=15)
 DEFAULT_PENDING_HORIZON = timedelta(hours=24)
 
@@ -106,10 +109,12 @@ def detect_fetched_by(environ: Mapping[str, str] | None = None) -> str:
     return "local"
 
 
-def _call_fetcher(fetcher: Fetcher, req: RequestSpec) -> FetchResult:
+def _call_fetcher(fetcher: Fetcher, req: RequestSpec, *, deadline_s: float | None = None) -> FetchResult:
+    # Only the built-in fetcher takes a deadline; a custom fetcher keeps its own signature.
+    extra: dict[str, Any] = {"deadline_s": deadline_s} if fetcher is fetch and deadline_s is not None else {}
     if req.headers:
-        return fetcher(req.url, headers=req.headers)
-    return fetcher(req.url)
+        return fetcher(req.url, headers=req.headers, **extra)
+    return fetcher(req.url, **extra)
 
 
 def _entry_usable_ok(entry: Mapping[str, Any]) -> bool:
@@ -164,8 +169,15 @@ def collect_source(
     fetcher: Fetcher,
     collector_commit: str | None,
     max_pages: int | None = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> dict[str, Any]:
-    """Fetch, archive, parse, validate, and stage-commit observations for one ``Source``."""
+    """Fetch, archive, parse, validate, and stage-commit observations for one ``Source``.
+
+    ``spec.deadline`` bounds the time spent fetching this source, all pages and retries
+    together; a page that would start after it is not fetched and the source is reported
+    as failed.
+    """
+    started_at = clock()
     use_backfill = backfill and spec.backfill_url is not None
     default_url = spec.backfill_url if use_backfill and spec.backfill_url else spec.url
     entry: dict[str, Any] = {
@@ -230,8 +242,19 @@ def collect_source(
         # a next-page URL on another origin is fetched without them.
         page_headers = req.headers if same_origin(cur_url, req.url) else {}
         page_req = RequestSpec(url=cur_url, headers=page_headers)
+        deadline_s: float | None = None
+        if spec.deadline is not None:
+            deadline_s = spec.deadline.total_seconds() - (clock() - started_at)
+            if deadline_s <= 0:
+                entry["error"] = (
+                    f"page {page_num}: source deadline of {spec.deadline.total_seconds():g}s reached"
+                )
+                if page_num == 1:
+                    entry["http_status"] = None
+                _finalize_raw_entry_meta()
+                return entry
         try:
-            res = _call_fetcher(fetcher, page_req)
+            res = _call_fetcher(fetcher, page_req, deadline_s=deadline_s)
         except ValueError as exc:
             res = FetchResult(url=cur_url, error=f"request: {exc}")
 
@@ -630,6 +653,97 @@ def _index_run(history: _StatusHistory, rec: Mapping[str, Any], event_time_fallb
         )
 
 
+def _merge_outcomes(
+    st: dict[str, Any],
+    run_outcomes: Mapping[str, dict[str, Any]],
+    new_key: str | None,
+    new_outcome: dict[str, Any] | None,
+) -> None:
+    """Merge run outcomes into one source's status entry and refresh its derived fields."""
+    # Merge persisted runs/, prior status outcomes (for direct update_status calls), and new entry.
+    merged: dict[str, dict[str, Any]] = {}
+    for k, outcome in run_outcomes.items():
+        merged[k] = outcome
+    prior_outcomes = st.get("outcomes")
+    if isinstance(prior_outcomes, list):
+        for o in prior_outcomes:
+            if isinstance(o, dict) and isinstance(o.get("at"), str):
+                k = str(o.get("run_id") or o["at"])
+                merged.setdefault(k, dict(o))
+    elif not merged:
+        # Backward compatibility with schema-1 status.json lacking outcomes[] and runs/.
+        if isinstance(st.get("last_ok"), str) and st["last_ok"]:
+            merged[f"legacy-ok:{st['last_ok']}"] = {
+                "at": st["last_ok"],
+                "run_id": "",
+                "by": st.get("last_ok_by") or "unknown",
+                "ok": True,
+                "transport_ok": True,
+                "error": None,
+                "http_status": 200,
+                "newest_event_time": st.get("last_newest_event_time"),
+            }
+        le = st.get("last_error")
+        if isinstance(le, dict) and isinstance(le.get("at"), str) and le["at"]:
+            merged[str(le.get("run_id") or f"legacy-err:{le['at']}")] = {
+                "at": le["at"],
+                "run_id": str(le.get("run_id") or ""),
+                "by": le.get("by") or "unknown",
+                "ok": False,
+                "transport_ok": False,
+                "error": le.get("error"),
+                "http_status": le.get("http_status"),
+                "newest_event_time": None,
+            }
+
+    if new_key is not None and new_outcome is not None:
+        merged[new_key] = new_outcome
+
+    ordered = sorted(
+        merged.values(),
+        key=lambda o: (parse_utc(str(o["at"])), str(o.get("run_id") or "")),
+    )
+    if len(ordered) > _MAX_STORED_OUTCOMES:
+        ordered = ordered[-_MAX_STORED_OUTCOMES:]
+
+    # Derive last_ok (usable), last_transport_ok, last_error, and chronological failure streak.
+    usable_ok_list = [o for o in ordered if o.get("ok")]
+    transport_ok_list = [o for o in ordered if o.get("transport_ok")]
+    fail_list = [o for o in ordered if not o.get("ok")]
+
+    if usable_ok_list:
+        latest_ok = usable_ok_list[-1]
+        st["last_ok"] = latest_ok["at"]
+        st["last_usable_ok"] = latest_ok["at"]
+        st["last_ok_by"] = latest_ok["by"]
+        st["last_newest_event_time"] = latest_ok.get("newest_event_time")
+    else:
+        st.pop("last_ok", None)
+        st.pop("last_usable_ok", None)
+
+    if transport_ok_list:
+        st["last_transport_ok"] = transport_ok_list[-1]["at"]
+        st["last_transport_ok_by"] = transport_ok_list[-1]["by"]
+
+    if fail_list:
+        latest_err = fail_list[-1]
+        st["last_error"] = {
+            "at": latest_err["at"],
+            "run_id": latest_err["run_id"],
+            "by": latest_err["by"],
+            "error": latest_err["error"],
+            "http_status": latest_err["http_status"],
+        }
+
+    streak = 0
+    for o in reversed(ordered):
+        if o.get("ok"):
+            break
+        streak += 1
+    st["consecutive_failures"] = streak
+    st["outcomes"] = ordered
+
+
 def update_status(
     store: Store,
     registry: Registry,
@@ -648,54 +762,28 @@ def update_status(
     srcs: dict[str, Any] = doc.setdefault("sources", {})
     event_time_fallback = run_at or iso(now) or ""
 
+    # Read only the run records appended since the last update. status.json keeps the byte
+    # offset reached in each runs/ file, so a long history is not read on every run. A missing
+    # or stale offset reads that file from the start; merging is keyed, so reading a record
+    # twice changes nothing. A caller that passes ``history`` has read the records already,
+    # so only the offsets move forward.
+    runs_read = doc.get("runs_read")
+    new_runs, doc["runs_read"] = store.runs_since(runs_read if isinstance(runs_read, dict) else {})
+    incremental = history is None
     if history is None:
         history = {}
-        for rec in store.runs():
+        for rec in new_runs:
             _index_run(history, rec, event_time_fallback)
 
+    entry_sources: set[str] = set()
     for e in entries:
         sid = e["source"]
+        entry_sources.add(sid)
         st = srcs.setdefault(sid, {"consecutive_failures": 0})
         spec = registry[sid]
         st["provider"] = spec.provider
         st["attribution"] = spec.attribution
         st["terms_url"] = spec.terms_url
-
-        # Merge persisted runs/, prior status outcomes (for direct update_status calls), and new entry.
-        merged: dict[str, dict[str, Any]] = {}
-        for k, outcome in history.get(sid, {}).items():
-            merged[k] = outcome
-        prior_outcomes = st.get("outcomes")
-        if isinstance(prior_outcomes, list):
-            for o in prior_outcomes:
-                if isinstance(o, dict) and isinstance(o.get("at"), str):
-                    k = str(o.get("run_id") or o["at"])
-                    merged.setdefault(k, dict(o))
-        elif not merged:
-            # Backward compatibility with schema-1 status.json lacking outcomes[] and runs/.
-            if isinstance(st.get("last_ok"), str) and st["last_ok"]:
-                merged[f"legacy-ok:{st['last_ok']}"] = {
-                    "at": st["last_ok"],
-                    "run_id": "",
-                    "by": st.get("last_ok_by") or "unknown",
-                    "ok": True,
-                    "transport_ok": True,
-                    "error": None,
-                    "http_status": 200,
-                    "newest_event_time": st.get("last_newest_event_time"),
-                }
-            le = st.get("last_error")
-            if isinstance(le, dict) and isinstance(le.get("at"), str) and le["at"]:
-                merged[str(le.get("run_id") or f"legacy-err:{le['at']}")] = {
-                    "at": le["at"],
-                    "run_id": str(le.get("run_id") or ""),
-                    "by": le.get("by") or "unknown",
-                    "ok": False,
-                    "transport_ok": False,
-                    "error": le.get("error"),
-                    "http_status": le.get("http_status"),
-                    "newest_event_time": None,
-                }
 
         new_outcome = _outcome_from_entry(
             e,
@@ -703,54 +791,14 @@ def update_status(
             fetched_by=fetched_by,
             fallback_at=event_time_fallback,
         )
-        merged[run_id or f"{new_outcome['at']}:{sid}"] = new_outcome
-
-        ordered = sorted(
-            merged.values(),
-            key=lambda o: (parse_utc(str(o["at"])), str(o.get("run_id") or "")),
+        _merge_outcomes(
+            st,
+            history.get(sid, {}),
+            run_id or f"{new_outcome['at']}:{sid}",
+            new_outcome,
         )
-        if len(ordered) > _MAX_STORED_OUTCOMES:
-            ordered = ordered[-_MAX_STORED_OUTCOMES:]
-
         # Older outcomes cannot re-enter the newest window as more runs arrive.
-        history[sid] = {str(o.get("run_id") or o["at"]): o for o in ordered}
-
-        # Derive last_ok (usable), last_transport_ok, last_error, and chronological failure streak.
-        usable_ok_list = [o for o in ordered if o.get("ok")]
-        transport_ok_list = [o for o in ordered if o.get("transport_ok")]
-        fail_list = [o for o in ordered if not o.get("ok")]
-
-        if usable_ok_list:
-            latest_ok = usable_ok_list[-1]
-            st["last_ok"] = latest_ok["at"]
-            st["last_usable_ok"] = latest_ok["at"]
-            st["last_ok_by"] = latest_ok["by"]
-            st["last_newest_event_time"] = latest_ok.get("newest_event_time")
-        else:
-            st.pop("last_ok", None)
-            st.pop("last_usable_ok", None)
-
-        if transport_ok_list:
-            st["last_transport_ok"] = transport_ok_list[-1]["at"]
-            st["last_transport_ok_by"] = transport_ok_list[-1]["by"]
-
-        if fail_list:
-            latest_err = fail_list[-1]
-            st["last_error"] = {
-                "at": latest_err["at"],
-                "run_id": latest_err["run_id"],
-                "by": latest_err["by"],
-                "error": latest_err["error"],
-                "http_status": latest_err["http_status"],
-            }
-
-        streak = 0
-        for o in reversed(ordered):
-            if o.get("ok"):
-                break
-            streak += 1
-        st["consecutive_failures"] = streak
-        st["outcomes"] = ordered
+        history[sid] = {str(o.get("run_id") or o["at"]): o for o in st["outcomes"]}
         if "coverage" in e:
             st["last_coverage"] = e["coverage"]
         else:
@@ -759,6 +807,12 @@ def update_status(
             st["last_warnings"] = list(e["warnings"])
         else:
             st.pop("last_warnings", None)
+
+    # Runs that never reached status.json (for example a status file restored from an older
+    # copy) still count for sources that already have a status entry.
+    for sid, run_outcomes in history.items() if incremental else ():
+        if sid not in entry_sources and isinstance(srcs.get(sid), dict):
+            _merge_outcomes(srcs[sid], run_outcomes, None, None)
 
     store.write_json("status.json", doc)
     return doc
@@ -1025,6 +1079,13 @@ def pull_worker(
     """
     if cursor_overlap < timedelta(0):
         raise ValueError("cursor_overlap must be non-negative")
+    if cursor_overlap == timedelta(0):
+        warnings.warn(
+            "cursor_overlap=0 turns off the overlap window: a Worker run that becomes visible in KV "
+            "after a newer run was pulled is missed unless it was reported as unreadable",
+            UserWarning,
+            stacklevel=2,
+        )
     seen: set[str] = set()
     history: _StatusHistory = {}
     now_dt = now().astimezone(UTC)
@@ -1104,6 +1165,7 @@ def pull_worker(
     done: list[dict[str, Any]] = []
     unsupported_batch: list[dict[str, Any]] = []
     unreadable_batch: list[str] = []
+    invalid_keys: list[str] = []
     late_runs_recovered = 0
     error: str | None = None
     version: str | None = None
@@ -1118,6 +1180,7 @@ def pull_worker(
             allowed_origins=worker_allowed_origins,
             unsupported_out=unsupported_batch,
             unreadable_out=unreadable_batch,
+            invalid_keys_out=invalid_keys,
         )
         batch_items: list[tuple[str, bool, dict[str, Any]]] = [
             (rec["run_id"], False, rec) for rec in runs
@@ -1187,6 +1250,12 @@ def pull_worker(
             "unreconciled_gaps": recorded_gaps[-50:],
         }
     )
+    # KV keys under run/ whose names are not valid run ids are never pulled; list them so
+    # an operator can see and delete them.
+    if invalid_keys:
+        w["invalid_keys"] = sorted(set(invalid_keys))[:_MAX_INVALID_KEYS]
+    else:
+        w.pop("invalid_keys", None)
     store.write_json("status.json", doc)
     return done
 

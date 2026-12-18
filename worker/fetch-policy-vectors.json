@@ -1,0 +1,56 @@
+{
+  "about": "Shared retry policy cases. tests/test_fetch_policy.py runs them against vintagelog.http.fetch and worker/worker.test.mjs against the Worker's fetchSource. Waits are in seconds with no random jitter.",
+  "cases": [
+    {
+      "name": "200 on the first attempt",
+      "responses": [{"status": 200}],
+      "expect": {"ok": true, "statuses": [200], "sleeps_s": []}
+    },
+    {
+      "name": "429 with Retry-After, then 200",
+      "responses": [{"status": 429, "retry_after": "3"}, {"status": 429, "retry_after": "3"}, {"status": 200}],
+      "expect": {"ok": true, "statuses": [429, 429, 200], "sleeps_s": [3, 3]}
+    },
+    {
+      "name": "5xx backs off exponentially and gives up after five attempts",
+      "responses": [{"status": 503}, {"status": 502}, {"status": 500}, {"status": 504}, {"status": 503}],
+      "expect": {"ok": false, "statuses": [503, 502, 500, 504, 503], "sleeps_s": [3, 6, 12, 24], "error": "HTTP 503"}
+    },
+    {
+      "name": "network error is retried",
+      "responses": [{"network_error": true}, {"status": 200}],
+      "expect": {"ok": true, "statuses": [null, 200], "sleeps_s": [3]}
+    },
+    {
+      "name": "403 is never retried",
+      "responses": [{"status": 403}],
+      "expect": {"ok": false, "statuses": [403], "sleeps_s": [], "error": "HTTP 403"}
+    },
+    {
+      "name": "451 is never retried",
+      "responses": [{"status": 451}],
+      "expect": {"ok": false, "statuses": [451], "sleeps_s": [], "error": "HTTP 451"}
+    },
+    {
+      "name": "404 is not retried",
+      "responses": [{"status": 404}],
+      "expect": {"ok": false, "statuses": [404], "sleeps_s": [], "error": "HTTP 404"}
+    },
+    {
+      "name": "Retry-After at the wait limit is waited for",
+      "responses": [{"status": 503, "retry_after": "60"}, {"status": 200}],
+      "expect": {"ok": true, "statuses": [503, 200], "sleeps_s": [60]}
+    },
+    {
+      "name": "Retry-After beyond the wait limit is not retried early",
+      "responses": [{"status": 429, "retry_after": "120"}],
+      "expect": {"ok": false, "statuses": [429], "sleeps_s": [], "error": "HTTP 429; Retry-After 120s exceeds the 60s wait limit"}
+    },
+    {
+      "name": "a deadline stops the retries before a wait that would pass it",
+      "deadline_s": 10,
+      "responses": [{"status": 503}, {"status": 503}, {"status": 503}, {"status": 503}, {"status": 503}],
+      "expect": {"ok": false, "statuses": [503, 503, 503], "sleeps_s": [3, 6], "error": "HTTP 503; deadline of 10s reached"}
+    }
+  ]
+}

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import http.client
 import ipaddress
+import math
 import random
 import re
 import time
@@ -86,6 +87,15 @@ def _retry_after(value: str | None, now: Callable[[], datetime]) -> float | None
         return max(0.0, (dt - now()).total_seconds())
     except (TypeError, ValueError):
         return None
+
+
+def _finite_non_negative(value: object) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        and value >= 0
+    )
 
 
 def _server_date(value: str | None) -> datetime | None:
@@ -283,6 +293,8 @@ def fetch(
     sleep: Callable[[float], None] = time.sleep,
     opener: Opener = _default_open,
     now: Callable[[], datetime] = utcnow,
+    max_wait_s: float = MAX_WAIT_S,
+    deadline_s: float | None = None,
 ) -> FetchResult:
     """Perform an HTTPS GET with bounded retries and return a ``FetchResult``.
 
@@ -299,6 +311,12 @@ def fetch(
     after HTTP 200) are caught, retried up to
     ``attempts`` times, and returned as a failed ``FetchResult`` so one failing source never aborts
     a collection run. HTTP 403 and 451 are never retried.
+
+    Between attempts the client waits for the server's ``Retry-After`` or an exponential backoff,
+    at most ``max_wait_s`` seconds (60 by default). A ``Retry-After`` longer than ``max_wait_s``
+    is respected by not retrying, rather than by retrying early. ``deadline_s`` bounds the whole
+    call, attempts and waits together: each attempt's timeout is cut to the time left, and no
+    attempt starts after the deadline.
     """
     u = urllib.parse.urlsplit(url) if isinstance(url, str) else None
     if u is None or u.scheme.lower() != "https" or not u.hostname:
@@ -307,13 +325,29 @@ def fetch(
         raise ValueError(f"refusing to fetch disallowed host: {u.hostname}")
     if isinstance(attempts, bool) or not isinstance(attempts, int) or attempts < 1:
         raise ValueError("attempts must be a positive integer")
+    if not _finite_non_negative(max_wait_s):
+        raise ValueError("max_wait_s must be a finite number >= 0")
+    if deadline_s is not None and (not _finite_non_negative(deadline_s) or deadline_s == 0):
+        raise ValueError("deadline_s must be a finite number > 0")
     has_auth = any(k.lower() in CREDENTIAL_HEADERS for k in (headers or {}))
     redirects_enabled = bool(allow_redirects) and not has_auth
     active_opener = _no_redirect_open if (opener is _default_open and not redirects_enabled) else opener
 
     res = FetchResult(url=url)
     waited = 0.0
+    started = now()
+
+    def time_left() -> float | None:
+        if deadline_s is None:
+            return None
+        return deadline_s - (now() - started).total_seconds()
+
     for i in range(attempts):
+        left = time_left()
+        if left is not None and left <= 0:
+            res.error = f"{res.error}; deadline of {deadline_s:g}s reached"
+            break
+        attempt_timeout = timeout if left is None else min(timeout, left)
         at = iso(now()) or ""
         status: int | None = None
         error: str | None = None
@@ -322,7 +356,7 @@ def fetch(
         req_headers = {"User-Agent": user_agent, "Accept": "application/json", **(headers or {})}
         req = urllib.request.Request(url, headers=req_headers)  # noqa: S310
         try:
-            resp = active_opener(req, timeout)
+            resp = active_opener(req, attempt_timeout)
             with resp as r:
                 status = int(r.status)
                 if status == 200:
@@ -356,8 +390,15 @@ def fetch(
         )
         if not retryable or i == attempts - 1:
             break
+        if retry_after is not None and retry_after > max_wait_s:
+            res.error = f"{error}; Retry-After {retry_after:g}s exceeds the {max_wait_s:g}s wait limit"
+            break
         delay = retry_after if retry_after is not None else base_delay * (2**i) + random.uniform(0, 1)
-        delay = min(delay, MAX_WAIT_S)
+        delay = min(delay, max_wait_s)
+        left = time_left()
+        if left is not None and delay >= left:
+            res.error = f"{error}; deadline of {deadline_s:g}s reached"
+            break
         sleep(delay)
         waited = delay
     if res.error is None and res.status != 200:

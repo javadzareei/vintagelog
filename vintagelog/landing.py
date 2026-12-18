@@ -30,6 +30,8 @@ TRIGGER = "cloudflare-cron"
 RUN_ID = re.compile(r"^\d{8}T\d{6}Z(?:-(?:\d{6}-)?[0-9a-f]{4,32})?$")
 MAX_PAGES = 100
 MAX_CONTINUATION_LENGTH = 4096
+#: KV key names are at most 512 bytes; a longer string in a reply is cut to this length.
+MAX_KEY_LENGTH = 512
 WIRE_BUDGET_BYTES = MAX_BYTES
 
 Get = Callable[..., FetchResult]
@@ -207,12 +209,14 @@ def pull(
     allowed_origins: Collection[str] | None = None,
     unsupported_out: list[dict[str, Any]] | None = None,
     unreadable_out: list[str] | None = None,
+    invalid_keys_out: list[str] | None = None,
 ) -> tuple[list[dict[str, Any]], str | None]:
     """Pull Worker runs with ``run_id > after``, ordered oldest-first, plus Worker version.
 
     Requires ``allowed_origins``, rejects unexpected cursor values, enforces the
     shared ``WIRE_BUDGET_BYTES`` limit, disables redirects, and records any ``unsupported``
-    oversized runs or ``unreadable_runs`` reported by the Worker.
+    oversized runs, ``unreadable_runs`` and ``invalid_keys`` (KV keys under ``run/`` that are not
+    run ids) reported by the Worker.
     """
     base = worker_base(worker_url, allowed_origins=allowed_origins)
     if not isinstance(token, str) or not token.strip():
@@ -259,6 +263,13 @@ def pull(
                 page_unreadable = list(raw_unread)
             else:
                 raise ValueError("invalid unreadable_runs list")
+            raw_invalid = doc.get("invalid_keys")
+            if raw_invalid is None:
+                page_invalid: list[str] = []
+            elif isinstance(raw_invalid, list) and all(isinstance(k, str) for k in raw_invalid):
+                page_invalid = [k[:MAX_KEY_LENGTH] for k in raw_invalid]
+            else:
+                raise ValueError("invalid invalid_keys list")
         except (ValueError, KeyError, TypeError) as exc:
             raise LandingError("worker: unexpected reply") from exc
 
@@ -289,6 +300,9 @@ def pull(
                 raise LandingError("worker: invalid unreadable run id")
             if unreadable_out is not None:
                 unreadable_out.append(rid)
+
+        if invalid_keys_out is not None:
+            invalid_keys_out.extend(page_invalid)
 
         runs.extend(batch)
         raw_next = doc.get("next_cursor")
