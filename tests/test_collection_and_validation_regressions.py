@@ -129,6 +129,23 @@ class VL04RegressionsTest(unittest.TestCase):
         self.assertEqual(ok_src.id, "src_1.demo-ok")
         self.assertFalse((Path(self.tmp.name) / "escaped_src").exists())
 
+    def test_source_rejects_hostless_or_malformed_urls(self) -> None:
+        """A terms_url or source url with no host, a space, or a bad port is refused."""
+        for bad_terms in ("https://", "http://", "https://exa mple.test/terms"):
+            with self.assertRaises(ValueError, msg=f"expected ValueError for {bad_terms!r}"):
+                sources.Source(
+                    id="demo_src",
+                    provider="Example",
+                    url="https://example.test/data",
+                    terms_url=bad_terms,
+                    attribution="Example Data (CC0-1.0)",
+                    series=(_dummy_series(),),
+                    parse=lambda _b, _r: [],
+                )
+        for bad_url in ("https://exa mple.test/data", "https://example.test:99999/data"):
+            with self.assertRaises(ValueError, msg=f"expected ValueError for {bad_url!r}"):
+                _dummy_source(url=bad_url)
+
     # --- Worker replay pagination cap ------------------------------------------------------------
 
     def test_worker_replay_caps_paginated_source_to_one_page(self) -> None:
