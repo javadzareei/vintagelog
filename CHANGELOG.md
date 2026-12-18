@@ -4,6 +4,7 @@ All notable changes to `vintagelog` will be documented in this file.
 
 ## Unreleased
 
+- Source definitions now reject a `terms_url` with no host and source URLs with a space in the host or an out-of-range port, instead of accepting them until collection time.
 - Worker pulls now read run history once and reuse the latest outcomes across imported runs.
 - Daily queries now sweep receipt eligibility times instead of rebuilding every vintage for every day.
 
