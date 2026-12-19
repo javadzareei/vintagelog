@@ -27,6 +27,7 @@ dependencies = []
 [project.optional-dependencies]
 pandas = ["pandas>=2.0"]
 dev = [
+    "hypothesis>=6",
     "pytest>=8.0",
     "ruff>=0.6",
 ]

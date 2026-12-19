@@ -475,8 +475,11 @@ class VL04RegressionsTest(unittest.TestCase):
     # --- Non-canonical manifest keys -------------------------------------------------------------
 
     def test_rejects_non_canonical_manifest_keys(self) -> None:
-        """verify_manifest rejects './status.json' and 'obs//...' duplicate keys."""
-        for bad_key in ("./status.json", "obs//demo_index/2026-11.jsonl", "obs/./demo_index/2026-11.jsonl"):
+        """Reject duplicate manifest paths with redundant or Windows separators."""
+        for bad_key in (
+            "./status.json", "obs//demo_index/2026-11.jsonl", "obs/./demo_index/2026-11.jsonl",
+            r"obs\demo_index\2026-11.jsonl",
+        ):
             qs_copy = Path(self.tmp.name) / f"dup_{abs(hash(bad_key))}"
             shutil.copytree(REPO / "examples/quickstart-store", qs_copy)
             m_path = qs_copy / "manifest.json"
