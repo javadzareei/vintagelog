@@ -20,7 +20,7 @@ from vintagelog._values import same_state, same_value
 from vintagelog.http import iso
 
 if TYPE_CHECKING:
-    from vintagelog.sources import Registry
+    from vintagelog.sources import PublicationCalendar, Registry, Source
     from vintagelog.store import Store
 
 DEFAULT_STALE_SOURCE_H = 48.0
@@ -50,15 +50,36 @@ def _lag_stats(xs: list[float]) -> dict[str, Any]:
     }
 
 
-def _missing_days(days: set[date]) -> list[str]:
+def _missing_days(days: set[date], calendar: PublicationCalendar | None) -> list[str]:
     if not days:
         return []
     d, last, out = min(days), max(days), []
     while d <= last:
-        if d not in days:
+        if d not in days and (calendar is None or calendar.expects(d)):
             out.append(d.isoformat())
         d += timedelta(days=1)
     return out
+
+
+def _stale(now: datetime, last: datetime, threshold: timedelta, calendar: PublicationCalendar | None) -> bool:
+    if calendar is None:
+        return now - last > threshold
+    # Stop at the first missed release or when the hour budget runs out.
+    for offset in range((now.date() - last.date()).days + 1):
+        day = last.date() + timedelta(days=offset)
+        if not calendar.expects(day):
+            continue
+        if calendar.release_window:
+            start, end = calendar.release_window
+            if last < datetime.combine(day, start, UTC):
+                return now > datetime.combine(day, end, UTC)
+            continue
+        midnight = datetime.combine(day, datetime.min.time(), UTC)
+        until = now if day == now.date() else midnight + timedelta(days=1)
+        threshold -= until - max(last, midnight)
+        if threshold < timedelta(0):
+            return True
+    return False
 
 
 def _validate_schedule_minutes(schedule_minutes: Sequence[int]) -> list[int]:
@@ -83,14 +104,13 @@ def _schedule_delay_s(started: datetime, schedule_minutes: Sequence[int]) -> flo
     return (started - max(candidates)).total_seconds()
 
 
-def _series_cadence(name: str, registry: Registry | None) -> str:
+def _series_source(name: str, registry: Registry | None) -> Source | None:
     if registry is None:
-        return "snapshot"
+        return None
     try:
-        src, _ = registry.series_spec(name)
-        return src.series_cadence(name)
+        return registry.series_spec(name)[0]
     except KeyError:
-        return "snapshot"
+        return None
 
 
 def report(
@@ -144,7 +164,8 @@ def report(
         cur = [current[k] for k in sorted(current)]
         forward = [r for r in cur if not r["backfill"]]
         event_dts = sorted(current)
-        cadence = _series_cadence(name, registry)
+        source = _series_source(name, registry)
+        cadence = source.series_cadence(name) if source else "snapshot"
         attrs: list[str] = []
         for r in rows:
             sid = r.get("source")
@@ -182,7 +203,7 @@ def report(
             out["attribution"] = "; ".join(attrs)
         if cadence == "daily":
             days = {e.date() for e in event_dts}
-            missing = _missing_days(days)
+            missing = _missing_days(days, source.calendar if source else None)
             out["daily_missing"] = {"count": len(missing), "dates": missing[-20:]}
             out["event_time_of_day"] = dict(sorted(Counter(e.strftime("%H:%M") for e in event_dts).items()))
             nxt_times: list[str] = []
@@ -267,7 +288,8 @@ def report(
             never_collected_sources.append(sid)
         if last_usable is None:
             never_succeeded_sources.append(sid)
-        if last_usable is None or now - _parse_iso(last_usable) > threshold:
+        calendar = spec.calendar if spec else None
+        if last_usable is None or _stale(now, _parse_iso(last_usable), threshold, calendar):
             stale_sources.append(sid)
 
     sizes: Counter[str] = Counter()

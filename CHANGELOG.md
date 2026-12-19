@@ -4,6 +4,8 @@ All notable changes to `vintagelog` will be documented in this file.
 
 ## Unreleased
 
+- Quality reports can now use UTC publication weekdays, holidays and release windows per source. Sources without a calendar keep their existing freshness checks.
+
 ## 0.2.0 — 2026-12-18
 
 New features, point-in-time fixes and a safer default for direct collection. Read the notes on `assumed_lag` and redirects before upgrading.
