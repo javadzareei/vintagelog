@@ -48,13 +48,16 @@ def _iso(t: datetime) -> str:
     return out
 
 
-def rows(store: Store, series: str, *, include_failed: bool = False) -> list[dict[str, Any]]:
-    """Load all stored observation rows for ``series``, excluding failed rows by default."""
-    return store.committed_query(
+def rows(
+    store: Store, series: str, *, include_failed: bool = False, through_month: str | None = None
+) -> list[dict[str, Any]]:
+    """Load a series through an optional collection month (YYYY-MM), excluding failed rows by default."""
+    return store._committed_query(
         lambda: [
             row for row in store.observations()
             if row["series"] == series and (include_failed or row["validation"] != "fail")
-        ]
+        ],
+        through_month=through_month,
     )
 
 

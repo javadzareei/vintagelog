@@ -4,6 +4,8 @@ All notable changes to `vintagelog` will be documented in this file.
 
 ## Unreleased
 
+- Stores can opt into monthly manifests (version 4). Upgrade readers before converting. `load.rows` accepts an inclusive `through_month` on flat and monthly stores.
+
 ## 0.2.0 — 2026-12-18
 
 New features, point-in-time fixes and a safer default for direct collection. Read the notes on `assumed_lag` and redirects before upgrading.
