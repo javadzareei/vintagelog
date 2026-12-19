@@ -301,6 +301,30 @@ after: 45.0 revises: {'value': '42', 'first_observed_time': '2026-11-05T12:00:00
 daily: [('2026-11-04', None, None), ('2026-11-05', 42.0, '2026-11-05T12:00:00.250000Z'), ('2026-11-06', 45.0, '2026-11-06T08:00:00.500000Z')]
 ```
 
+### Optional SQLite query cache
+
+For repeated Python queries, build a disposable index in a private directory outside the data repository.
+
+```python
+from datetime import date, datetime, time
+from pathlib import Path
+from vintagelog.cache import QueryCache
+from vintagelog.store import Store
+
+cache = QueryCache(Store(Path("examples/quickstart-store")), Path.home() / ".cache/vintagelog/demo")
+cache.rebuild()  # Once per committed manifest
+at = datetime.fromisoformat("2026-11-06T13:00:00Z")
+latest = cache.as_of("demo.index", at)
+history = cache.vintage_as_of("demo.index", at, basis="assumed")
+days = cache.daily("demo.index", date(2026, 11, 4), at.date(), time(13))
+```
+
+The build verifies observations and receipts and replaces `vintagelog-query-v1.sqlite3`.
+Subsequent reads check the root manifest digest and reject a stale index. They trust the local
+SQLite copy and do not recheck JSONL for uncommitted edits. Use `vintagelog verify` to audit the
+store. Delete the index or rebuild it at any time. Failed rows are excluded unless you pass
+`include_failed=True` to `QueryCache`. Assumed queries retain complete revision chains.
+
 ## Live collection (example public sources)
 
 To collect live observations from U.S. Treasury Fiscal Data using `examples/vintagelog.toml` (requires network access), write into the gitignored directory `./vintagelog-data` (or an external directory such as `/tmp/vintagelog-data`) and query using a UTC cutoff captured **after** collection finishes:
