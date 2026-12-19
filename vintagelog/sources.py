@@ -16,7 +16,7 @@ import tomllib
 import urllib.parse
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -113,6 +113,44 @@ def _normalize_origin(url: str, *, label: str) -> str:
 
 
 @dataclass(frozen=True)
+class PublicationCalendar:
+    """Expected UTC publication days and optional same-day release window."""
+
+    weekdays: tuple[int, ...] = tuple(range(7))
+    holidays: tuple[date, ...] = ()
+    release_window: tuple[time, time] | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.weekdays, tuple) or not self.weekdays or any(
+            type(d) is not int or d not in range(7) for d in self.weekdays
+        ):
+            raise ValueError("calendar.weekdays must contain weekdays in 0..6")
+        if not isinstance(self.holidays, tuple) or any(type(d) is not date for d in self.holidays):
+            raise ValueError("calendar.holidays must contain dates")
+        window = self.release_window
+        if window is not None and (
+            not isinstance(window, tuple) or len(window) != 2
+            or any(not isinstance(t, time) or t.tzinfo is not None for t in window)
+            or window[0] >= window[1]
+        ):
+            raise ValueError("calendar.release_window must be two increasing UTC clock times")
+
+    def expects(self, day: date) -> bool:
+        """Return whether a release is scheduled on this UTC date."""
+        return day.weekday() in self.weekdays and day not in self.holidays
+
+
+def _calendar(raw: Any) -> PublicationCalendar | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict) or raw.keys() - {"weekdays", "holidays", "release_window"}:
+        raise ValueError("expected calendar table with weekdays, holidays or release_window")
+    if not all(isinstance(v, list) for v in raw.values()):
+        raise ValueError("calendar entries must be arrays")
+    return PublicationCalendar(**{k: tuple(v) for k, v in raw.items()})
+
+
+@dataclass(frozen=True)
 class Source:
     """Definition of one external data source with its terms, cadence, request builder, and parser."""
 
@@ -133,9 +171,12 @@ class Source:
     max_pages: int = 1
     backfill_max_pages: int | None = None
     next_page: NextPage | None = None
+    calendar: PublicationCalendar | None = None
 
     def __post_init__(self) -> None:
         validate_source_id(self.id)
+        if self.calendar is not None and not isinstance(self.calendar, PublicationCalendar):
+            raise ValueError("calendar must be a PublicationCalendar")
         _validate_https_url(self.url, label=f"Source {self.id!r}: url")
         if self.backfill_url is not None:
             _validate_https_url(self.backfill_url, label=f"Source {self.id!r}: backfill_url")
@@ -720,6 +761,7 @@ def load_config(path: Path) -> Config:
             stale_after=timedelta(hours=stale_h),
             assumed_lag=None if assumed_lag_h is None else timedelta(hours=assumed_lag_h),
             source_stale_after=timedelta(hours=source_stale_h),
+            calendar=_calendar(src_raw.get("calendar")),
             series=series_items,
             parse=parser,
             headers=headers_tuple,

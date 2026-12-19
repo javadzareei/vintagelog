@@ -326,6 +326,26 @@ rows = load.rows(Store(Path("./vintagelog-data")), "ust.avg_rate.bills")
 print(load.as_of(rows, datetime.now(UTC), basis="observed"))
 ```
 
+### Publication calendars
+
+An optional table under each `[[sources]]` controls freshness reporting in UTC.
+Use TOML dates and local times without quotes. Monday is 0 and Sunday is 6.
+
+```toml
+[sources.calendar]
+weekdays = [0, 1, 2, 3, 4]
+holidays = [2026-11-09]
+release_window = [12:00:00, 13:00:00]
+```
+
+In Python pass `calendar=PublicationCalendar(...)` from `vintagelog.sources` to `Source`,
+using tuples of weekday numbers, dates and times. All three settings are optional.
+Daily gaps exclude closed dates. Without a window, only hours on publication days count
+toward `source_stale_after_hours`. A window replaces that threshold. Once the window closes,
+the source is stale until a successful usable collection at or after its opening. A source
+with no successful collection remains stale. Omitting the table preserves calendar-day
+gaps and elapsed-hour thresholds. Collection schedules and validation are unchanged.
+
 ### Example data terms and attribution
 
 `vintagelog`'s code is licensed under MIT, **not** third-party provider data:
