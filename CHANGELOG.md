@@ -4,6 +4,8 @@ All notable changes to `vintagelog` will be documented in this file.
 
 ## Unreleased
 
+- Added an optional, rebuildable SQLite cache for repeated `as_of`, `vintage_as_of` and `daily` queries. The cache lives outside the data store.
+
 ## 0.2.0 — 2026-12-18
 
 New features, point-in-time fixes and a safer default for direct collection. Read the notes on `assumed_lag` and redirects before upgrading.

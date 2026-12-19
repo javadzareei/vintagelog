@@ -514,6 +514,7 @@ class Store:
                     if not isinstance(files, dict):
                         raise _QueryMismatch("manifest.json has an invalid files map")
                     self._local.manifest_files = files
+                    self._local.manifest = manifest
                     try:
                         result = query()
                         if exists and self._query_manifest() != manifest:
@@ -521,12 +522,17 @@ class Store:
                         return result
                     finally:
                         del self._local.manifest_files
+                        del self._local.manifest
                 except _QueryMismatch as exc:
                     if attempt:
                         raise StoreIntegrityError(
                             f"cannot query committed store {self.root} after retry: {exc}"
                         ) from exc
         raise AssertionError("committed query did not run")
+
+    def _snapshot_digest(self) -> str:
+        """Identify the root manifest pinned by the current committed query."""
+        return sha256_bytes(self._local.manifest or b"")
 
     def _query_jsonl_paths(self, folder: str, source: str | None) -> list[Path] | None:
         files = getattr(self._local, "manifest_files", None)
