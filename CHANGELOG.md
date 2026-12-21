@@ -4,6 +4,8 @@ All notable changes to `vintagelog` will be documented in this file.
 
 ## Unreleased
 
+- CI pins every GitHub Action to a commit, checks out without saved credentials, lints the workflows with zizmor and reports test coverage.
+
 ## 0.2.0 — 2026-12-18
 
 New features, point-in-time fixes and a safer default for direct collection. Read the notes on `assumed_lag` and redirects before upgrading.
