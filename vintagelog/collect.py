@@ -526,7 +526,8 @@ def collect_source(
             "unit_norm": s.unit_norm,
             "issues": issues,
         }
-        if prev is not None and same_state(prev, candidate_state):
+        repeats_prev = prev is not None and same_state(prev, candidate_state)
+        if prev is not None and repeats_prev:
             prev_key = (str(prev.get("run_id") or ""), int(prev.get("source_order", 0)))
             base_key = receipt_to_base.get(prev_key, prev_key)
             base_row = obs_by_key.get(base_key)
@@ -602,6 +603,9 @@ def collect_source(
                 "first_observed_time": prev["first_observed_time"],
             }
             entry["n_revised"] += 1
+        elif repeats_prev:
+            # A repeat of a legacy schema-1 row, whose shared (run_id, 0) key can't be a receipt base.
+            entry["n_same"] += 1
         elif prev is not None:
             row["validation_change"] = {
                 "previous_validation": prev.get("validation"),

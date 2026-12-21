@@ -174,6 +174,79 @@ def test_duplicate_run_id_and_source_order_is_rejected(seeded_store: Path) -> No
     assert any("duplicate run_id/source_order" in p for p in store.verify_consistency())
 
 
+def _write_legacy_store(root: Path, rows: list[tuple[str, str]], schema: int = 1) -> Store:
+    """Write one legacy run that stored several days, as schema-1 collectors did (no source_order)."""
+    store = Store(root)
+    run_id = "20260102T120000Z"
+    body = fng_body(T0, [int(value) for _, value in rows])
+    raw_rel = f"raw/altme_fng/2026-01/{run_id}.json.gz"
+    (root / raw_rel).parent.mkdir(parents=True)
+    (root / raw_rel).write_bytes(store_module._deterministic_gzip(body))
+    lines = []
+    for event_time, value in rows:
+        row = {
+            "schema": schema, "dataset": "vintagelog", "source": "altme_fng", "provider": "Alternative.me",
+            "endpoint": "https://example.test/fng", "series": "altme.fng", "asset": "market:crypto",
+            "event_time": event_time, "reference_period": None, "published_time": None,
+            "collected_time": "2026-01-02T12:00:00Z", "first_observed_time": "2026-01-02T12:00:00Z",
+            "available_time": "2026-01-02T12:00:00Z", "assumed_available_time": "2026-01-02T12:00:00Z",
+            "backfill": False, "unit": "index_0_100", "value": value, "unit_norm": "index_0_100",
+            "value_norm": float(value), "freshness_s": 0.0, "validation": "ok", "issues": [],
+            "revises": None, "raw": {"path": raw_rel, "sha256": store_module.sha256_bytes(body)},
+            "run_id": run_id, "collector_commit": None, "extra": {},
+        }
+        lines.append(json.dumps(row, sort_keys=True) + "\n")
+    (root / "obs/altme_fng").mkdir(parents=True)
+    (root / "obs/altme_fng/2026-01.jsonl").write_text("".join(lines), encoding="utf-8")
+    with store.lock():
+        store.write_manifest("2026-01-02T12:00:01Z", None)
+    return store
+
+
+def test_schema1_run_with_several_rows_stays_readable_and_collectable(tmp_path: Path) -> None:
+    root = tmp_path / "store"
+    store = _write_legacy_store(root, [("2026-01-02T00:00:00Z", "40"), ("2026-01-01T00:00:00Z", "38")])
+
+    assert store.verify_manifest() == []
+    assert sorted(r["value"] for r in load.rows(store, "altme.fng")) == ["38", "40"]
+
+    # A newer run confirms both legacy values. Each confirmation must stay tied to its own day.
+    registry = make_test_registry()
+    clock = Clock(T0 + timedelta(hours=1))
+    collect.run(
+        root,
+        registry,
+        sources=["altme_fng"],
+        backfill=False,
+        trigger="manual",
+        collector_commit="abc",
+        fetcher=FakeFetcher(clock, {registry["altme_fng"].url: (200, fng_body(T0, [40, 38]))}),
+        now=clock,
+    )
+    assert store.verify_manifest() == []
+    rows = load.rows(store, "altme.fng")
+    assert sorted((r["event_time"], r["value"]) for r in rows) == [
+        ("2026-01-01T00:00:00Z", "38"),
+        ("2026-01-01T00:00:00Z", "38"),
+        ("2026-01-02T00:00:00Z", "40"),
+        ("2026-01-02T00:00:00Z", "40"),
+    ]
+    # The repeats are plain confirmations, not validation changes.
+    assert not any("validation_change" in r for r in store.observations("altme_fng"))
+
+
+def test_schema2_rows_without_source_order_are_still_checked_for_duplicates(tmp_path: Path) -> None:
+    store = _write_legacy_store(
+        tmp_path / "store", [("2026-01-02T00:00:00Z", "40"), ("2026-01-01T00:00:00Z", "38")], schema=2
+    )
+
+    with pytest.raises(StoreIntegrityError, match="duplicate run_id/source_order"):
+        list(store.observations())
+    with pytest.raises(StoreIntegrityError, match="duplicate run_id/source_order"):
+        store.receipt_index("altme_fng")
+    assert any("duplicate run_id/source_order" in p for p in store.verify_consistency())
+
+
 def _collect_with_run_id(store: Store, run_id: str, value: int) -> dict[str, object]:
     registry = make_test_registry()
     clock = Clock(T0 + timedelta(hours=1))

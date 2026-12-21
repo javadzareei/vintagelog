@@ -137,22 +137,41 @@ def _count_jsonl_rows(path: Path) -> int:
         return sum(1 for line in f if line.strip())
 
 
+def _is_legacy_run_row(row: Mapping[str, Any]) -> bool:
+    """Return whether ``row`` is a schema-1 row without ``source_order``.
+
+    Every row of such a run shares the key ``(run_id, 0)``, so the key does not identify one row.
+    """
+    return "source_order" not in row and _is_int(row.get("schema")) and row["schema"] == 1
+
+
 def _reject_duplicate_key(
-    seen: set[tuple[str, int]], key: tuple[str, int], run_id: Any, path: Path, root: Path
-) -> None:
+    seen: dict[tuple[str, int], bool],
+    key: tuple[str, int],
+    run_id: Any,
+    path: Path,
+    root: Path,
+    *,
+    legacy: bool = False,
+) -> bool:
     """Raise when a source stores two rows with the same ``(run_id, source_order)``.
 
-    Rows written before run ids existed (``run_id`` missing) are not checked.
+    Rows written before run ids existed (``run_id`` missing) are not checked. Rows of one legacy
+    schema-1 run (``legacy``) may share a key; return ``True`` for every such row after the first,
+    so callers can drop the key from their receipt-base index.
     """
     if not isinstance(run_id, str):
-        return
+        return False
     if key in seen:
+        if legacy and seen[key]:
+            return True
         rel = path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
         raise StoreIntegrityError(
             f"duplicate run_id/source_order {key[0]}/{key[1]} in {rel}; "
             "each collected record must have its own (run_id, source_order)"
         )
-    seen.add(key)
+    seen[key] = legacy
+    return False
 
 
 def _scan_file_entry(path: Path, *, count_rows: bool) -> dict[str, Any]:
@@ -912,15 +931,17 @@ class Store:
         """Return ``(obs_by_key, receipt_to_base_key)`` indexed by ``(run_id, source_order)``."""
         validate_source_id(source)
         obs_by_key: dict[tuple[str, int], dict[str, Any]] = {}
-        seen: set[tuple[str, int]] = set()
+        seen: dict[tuple[str, int], bool] = {}
         for f in self.obs_files(source):
             for row in read_jsonl(f):
                 rid = row.get("run_id")
                 if rid is not None and not isinstance(rid, str):
                     raise ValueError(f"invalid run_id: {rid!r}")
                 key = (rid or "", self._row_int_field(row, "source_order", 0))
-                _reject_duplicate_key(seen, key, rid, f, self.root)
-                obs_by_key[key] = row
+                if _reject_duplicate_key(seen, key, rid, f, self.root, legacy=_is_legacy_run_row(row)):
+                    obs_by_key.pop(key, None)
+                else:
+                    obs_by_key[key] = row
         receipt_to_base: dict[tuple[str, int], tuple[str, int]] = {}
         for rf in self.receipt_files(source):
             for rec in read_jsonl(rf):
@@ -946,7 +967,7 @@ class Store:
         """Yield observations, checking requested fields before materializing receipts."""
         for src_id in self._source_ids_with_obs(source):
             obs_by_key: dict[tuple[str, int], dict[str, Any]] = {}
-            seen: set[tuple[str, int]] = set()
+            seen: dict[tuple[str, int], bool] = {}
             for f in self.obs_files(src_id):
                 for row in self._query_jsonl(f):
                     for field in required_fields:
@@ -956,8 +977,10 @@ class Store:
                     if rid is not None and not isinstance(rid, str):
                         raise ValueError(f"invalid run_id: {rid!r}")
                     key = (rid or "", self._row_int_field(row, "source_order", 0))
-                    _reject_duplicate_key(seen, key, rid, f, self.root)
-                    obs_by_key[key] = row
+                    if _reject_duplicate_key(seen, key, rid, f, self.root, legacy=_is_legacy_run_row(row)):
+                        obs_by_key.pop(key, None)
+                    else:
+                        obs_by_key[key] = row
                     yield row
             if include_receipts:
                 for rf in self.receipt_files(src_id):
@@ -1467,7 +1490,7 @@ class Store:
         obs_base = self.root / "obs"
         obs_sources: set[str] = set()
         obs_by_source: dict[str, dict[tuple[str, int], dict[str, Any]]] = {}
-        keys_by_source: dict[str, set[tuple[str, int]]] = defaultdict(set)
+        keys_by_source: dict[str, dict[tuple[str, int], bool]] = defaultdict(dict)
         if obs_base.is_dir() and not obs_base.is_symlink():
             for src_dir in sorted(p for p in obs_base.iterdir() if p.is_dir() and not p.is_symlink()):
                 src_id = src_dir.name
@@ -1493,9 +1516,15 @@ class Store:
                                 continue
                             if isinstance(row.get("run_id"), str):
                                 key = (row["run_id"], int(r_order))
-                                if key in keys_by_source[src_id]:
+                                legacy = _is_legacy_run_row(row)
+                                seen_keys = keys_by_source[src_id]
+                                if key in seen_keys and legacy and seen_keys[key]:
+                                    # Rows of one schema-1 run share (run_id, 0): no receipt base.
+                                    idx.pop(key, None)
+                                    continue
+                                if key in seen_keys:
                                     bad.append(f"duplicate run_id/source_order {key[0]}/{key[1]} in {ctx}")
-                                keys_by_source[src_id].add(key)
+                                seen_keys[key] = legacy
                                 idx[key] = row
                     except (OSError, ValueError, TypeError, KeyError) as exc:
                         bad.append(f"malformed observation log {rel}: {exc}")
@@ -1536,7 +1565,7 @@ class Store:
                             r_key = (rec["run_id"], int(s_ord))
                             if r_key in keys_by_source[src_id]:
                                 bad.append(f"duplicate run_id/source_order {r_key[0]}/{r_key[1]} in {ctx}")
-                            keys_by_source[src_id].add(r_key)
+                            keys_by_source[src_id][r_key] = False
                             try:
                                 ev_dt = parse_utc(rec["event_time"])
                                 parse_utc(rec["first_observed_time"])

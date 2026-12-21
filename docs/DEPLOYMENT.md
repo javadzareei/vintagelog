@@ -116,3 +116,20 @@ All Worker configuration is read from environment variables:
   - `2`: existing store failed `verify_manifest()` before collection, failed consistency checks before finalization, was locked by another writer, or CLI arguments/config were invalid; the workflow refuses to commit over a damaged or locked store.
 - **Manifest trust**: `manifest.json` verifies file completeness, byte sizes, SHA-256 digests, JSONL row counts, canonical paths, symlink and leftover `.tmp` refusal, bounded streaming raw gzip body digests, and derived revisions. Authenticate `manifest.json` itself using the external Git commit hash (for example `vintagelog-data@<commit-sha>`).
 - **KV eventual consistency**: The landing client pulls with a bounded 15-minute overlap window (`DEFAULT_CURSOR_OVERLAP`) and tracks temporarily unreadable KV keys in `status.json` (`worker.pending_runs` -> `worker.unreconciled_gaps` after 24 hours). Any key whose list visibility lags further than 15 minutes requires a manual `landing.pull(..., after=...)` backfill.
+
+### Optional local Worker smoke test
+
+From the repository root, with Node.js 24+ and Python 3.11+:
+
+```sh
+npm --prefix worker/smoke ci --ignore-scripts
+npm --prefix worker/smoke test
+```
+
+Set `PYTHON` to your Python executable if it is not available as `python`.
+This test runs a cron event in Miniflare with an in-memory KV namespace and synthetic provider and
+identity responses. It exports the resulting run through `GET /runs` and hands its response to Python's
+`landing.pull()` and `landing.replay()`. The successful response and the `403`/`451` refusals are
+checked without contacting providers, GitHub, or a deployed Worker. The test uses a local entrypoint
+that re-exports the Worker's default handler, so it does not validate the production Wrangler bundle.
+The npm install is optional and separate from the dependency-free Worker unit tests.

@@ -1,0 +1,14 @@
+{
+  "name": "vintagelog-worker-smoke",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test worker-smoke.test.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "miniflare": "5.20261217.1"
+  }
+}
