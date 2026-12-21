@@ -361,6 +361,7 @@ See the step-by-step [Deployment Guide](https://github.com/javadzareei/vintagelo
 
 - [Deployment Guide](https://github.com/javadzareei/vintagelog/blob/main/docs/DEPLOYMENT.md)
 - [Design & Data Model](https://github.com/javadzareei/vintagelog/blob/main/docs/DESIGN.md)
+- [Monthly manifests for large stores](https://github.com/javadzareei/vintagelog/blob/main/docs/DESIGN.md#optional-monthly-manifests) cover migration and bounded reads with `load.rows(..., through_month="2026-11")`.
 - [Roadmap & Good First Issues](https://github.com/javadzareei/vintagelog/blob/main/docs/ROADMAP.md)
 - [Contributing](https://github.com/javadzareei/vintagelog/blob/main/CONTRIBUTING.md)
 - [Security Policy](https://github.com/javadzareei/vintagelog/blob/main/SECURITY.md)

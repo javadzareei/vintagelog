@@ -162,6 +162,35 @@ Given eligible rows (`known_from <= t`):
 - **Missing `--store` directory**: `vintagelog verify --store <missing>` exits `1` (`manifest.json missing`). `vintagelog check` and `vintagelog asof` treat a missing store directory as empty (exit `0`, empty report / `null`) and print a `warning: store directory does not exist:` notice to `stderr` so path typos do not go unnoticed.
 - **Trust anchor**: `manifest.json` detects accidental corruption and uncoordinated edits, but because it lives inside the same directory, authenticating `manifest.json` itself requires an external trust anchor such as a trusted (or signed) Git commit hash (`vintagelog-data@<sha>`).
 
+### Optional monthly manifests
+
+Flat manifests (versions 1–3) remain readable and the default for new stores.
+For a large store, upgrade all readers and writers first. On a clean checkout,
+use the existing dataset name and hold the writer lock across verification and conversion.
+
+```python
+with store.lock():
+    store.assert_intact_if_existing()
+    store.write_manifest(generated_at, collector_commit, partitioned=True)
+```
+
+The transaction writes `manifests/YYYY-MM.json` for each collection month, then
+commits a version 4 root. Its `root_files` map covers the monthly manifests and
+unpartitioned files, including status and revisions. Each month maps raw archives,
+observations, receipts and run logs to the same file entries as before. The root
+counts each file once, including the partitions, and omits the old `files` key so
+older readers fail instead of returning empty results. Observation schemas and
+JSONL bytes stay unchanged. Later writes keep this layout and skip unchanged
+partition writes. Full verification and manifest generation still scan the store.
+To revert the conversion, restore the entire pre-upgrade data commit.
+
+`load.rows(store, series, through_month="2026-11")` reads the inclusive prefix of
+collection months. It checks each selected partition against the root before
+reading data. With flat manifests it filters monthly paths after reading the map.
+Earlier months supply base observations for compact receipts. An unresolved base
+is an integrity error. The bound is independent of event and availability times.
+Omit it for complete histories, including late revisions and assumed backfills.
+
 ## 6. Optional Cloudflare Worker & GitHub OIDC hand-off
 
 `worker/worker.js` fetches HTTPS URLs listed in `VINTAGELOG_SOURCES` on its Cron Trigger after validating safe unique source IDs and every URL against `VINTAGELOG_ALLOWED_ORIGINS` (rejecting embedded URL credentials, disallowed/private hosts including trailing-dot `localhost.` and IPv6 `fe80::/10`/`fc00::/7`, and all HTTP redirects) and stores unparsed raw responses (schema 2, millisecond timestamps, collision-resistant run IDs) in `VINTAGELOG_KV` with a 90-day TTL (configurable via `KEEP_S`, which must be an integer `>= 60`).

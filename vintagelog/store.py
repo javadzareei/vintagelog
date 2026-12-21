@@ -55,7 +55,11 @@ from vintagelog._time import iso_event, obs_order_key, parse_utc
 from vintagelog._values import same_value
 
 ObsKey = tuple[str, str]  # (series, canonical event_time)
-SUPPORTED_SCHEMA_VERSIONS = frozenset({1, 2, 3})
+SUPPORTED_SCHEMA_VERSIONS = frozenset({1, 2, 3, 4})
+_MONTH = r"[0-9]{4}-(?:0[1-9]|1[0-2])"
+_MONTHLY_LOG = re.compile(rf"(?:(?:obs|receipts)/[^/]+|runs)/({_MONTH})\.jsonl")
+_MONTHLY_RAW = re.compile(rf"raw/[^/]+/({_MONTH})/[^/]+")
+_PARTITION = re.compile(rf"manifests/({_MONTH})\.json")
 SOURCE_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _TXN_DIR = ".vintagelog-txn"
@@ -63,6 +67,15 @@ _TXN_JOURNAL = "journal.json"
 _TXN_BACKUPS = "backups"
 _LOCK_FILE = ".vintagelog.lock"
 MAX_RAW_DECOMPRESSED_BYTES = 8 * 1024 * 1024
+
+
+def _file_month(rel: str) -> str | None:
+    match = _MONTHLY_LOG.fullmatch(rel) or _MONTHLY_RAW.fullmatch(rel)
+    return match[1] if match else None
+
+
+def _through_month(files: dict[str, Any], month: str) -> dict[str, Any]:
+    return {k: v for k, v in files.items() if (_file_month(k) or "") <= month}
 
 
 def validate_source_id(source_id: str) -> str:
@@ -493,26 +506,71 @@ class Store:
         except OSError as exc:
             raise _QueryMismatch(f"cannot read manifest.json: {exc}") from exc
 
+    def _manifest_files(self, doc: dict[str, Any], through_month: str | None = None) -> dict[str, Any]:
+        partitioned = doc.get("schema_version") == 4
+        files = doc.get("root_files" if partitioned else "files")
+        if not isinstance(files, dict):
+            raise _QueryMismatch("manifest.json has an invalid files map")
+        if not partitioned:
+            return files if through_month is None else _through_month(files, through_month)
+
+        if "files" in doc or any(_file_month(k) for k in files):
+            raise _QueryMismatch("manifest.json mixes flat and partitioned entries")
+        expanded = files.copy()
+        for rel, entry in files.items():
+            if not rel.startswith("manifests/"):
+                continue
+            match = _PARTITION.fullmatch(rel)
+            if not match:
+                raise _QueryMismatch(f"invalid manifest partition {rel}")
+            month = match[1]
+            if through_month is not None and month > through_month:
+                continue
+            try:
+                part = json.loads(self._verified_bytes(self.root / rel, entry))
+            except ValueError as exc:
+                raise _QueryMismatch(f"invalid JSON in {rel}") from exc
+            if not isinstance(part, dict) or any(_file_month(k) != month for k in part):
+                raise _QueryMismatch(f"invalid files in {rel}")
+            expanded.update(part)
+        return expanded
+
     def committed_query(self, query: Callable[[], _T]) -> _T:
         """Evaluate a materialized query against one committed manifest, retrying a mismatch once.
 
         The callback may use ``observations()`` and ``status()``. Fully consume any
         iterators in the callback and keep output and other side effects outside it.
         """
+        return self._committed_query(query, None)
+
+    def _committed_query(self, query: Callable[[], _T], through_month: str | None) -> _T:
+        # Only load.rows can request a partial snapshot. Arbitrary callbacks need the full history.
         self._reset_after_fork()
-        if getattr(self._local, "manifest_files", None) is not None:
-            return query()
+        if through_month is not None and (
+            not isinstance(through_month, str) or not re.fullmatch(_MONTH, through_month)
+        ):
+            raise ValueError("through_month must be YYYY-MM")
+        outer = getattr(self._local, "manifest_files", None)
+        if outer is not None:
+            if through_month is None:
+                return query()
+            try:
+                self._local.manifest_files = _through_month(outer, through_month)
+                return query()
+            finally:
+                self._local.manifest_files = outer
         deadline = time.monotonic() + self.read_timeout
         for attempt in range(2):
             with self._query_snapshot(deadline) as exists:
                 try:
                     manifest = self._query_manifest() if exists else None
                     try:
-                        files = {} if manifest is None else json.loads(manifest)["files"]
-                    except (ValueError, TypeError, KeyError) as exc:
+                        doc = {"files": {}} if manifest is None else json.loads(manifest)
+                    except ValueError as exc:
                         raise _QueryMismatch("manifest.json has an invalid files map") from exc
-                    if not isinstance(files, dict):
+                    if not isinstance(doc, dict):
                         raise _QueryMismatch("manifest.json has an invalid files map")
+                    files = self._manifest_files(doc, through_month)
                     self._local.manifest_files = files
                     try:
                         result = query()
@@ -545,8 +603,11 @@ class Store:
         return sorted(paths)
 
     def _committed_bytes(self, path: Path) -> bytes:
+        entry = self._local.manifest_files.get(path.relative_to(self.root).as_posix())
+        return self._verified_bytes(path, entry)
+
+    def _verified_bytes(self, path: Path, entry: Any) -> bytes:
         rel = path.relative_to(self.root).as_posix()
-        entry = self._local.manifest_files.get(rel)
         if (
             not isinstance(entry, dict)
             or not _is_safe_manifest_key(self.root.resolve(), rel)
@@ -1385,11 +1446,34 @@ class Store:
         yield from regular
 
     @_locked_write
-    def write_manifest(self, generated_at: str, collector_commit: str | None) -> dict[str, Any]:
+    def write_manifest(
+        self, generated_at: str, collector_commit: str | None, *, partitioned: bool = False
+    ) -> dict[str, Any]:
         """Generate and atomically write ``manifest.json`` covering every regular file in the store.
 
+        Set partitioned=True once to opt into monthly manifests. Subsequent writes retain the layout.
         Refuses to follow or hash symlinks inside the store.
         """
+        root = self.root / "manifest.json"
+        if root.is_symlink():
+            raise StoreIntegrityError("symlink not allowed manifest.json")
+        try:
+            previous = json.loads(root.read_bytes()) if root.is_file() else {}
+        except ValueError as exc:
+            raise StoreIntegrityError("invalid manifest.json") from exc
+        if not isinstance(previous, dict):
+            raise StoreIntegrityError("manifest.json root must be a JSON object")
+        if previous.get("schema_version") == 4 or partitioned:
+            old = previous.get("root_files") if previous.get("schema_version") == 4 else {}
+            if not isinstance(old, dict):
+                raise StoreIntegrityError("manifest.json has an invalid root_files map")
+            with self.transaction():
+                return self._write_manifest(generated_at, collector_commit, old)
+        return self._write_manifest(generated_at, collector_commit, None)
+
+    def _write_manifest(
+        self, generated_at: str, collector_commit: str | None, partitions: dict[str, Any] | None
+    ) -> dict[str, Any]:
         regular, symlinks, _ = self._scan_store_tree()
         if symlinks:
             raise StoreIntegrityError(
@@ -1397,20 +1481,39 @@ class Store:
                 [f"symlink not allowed {rel}" for rel in symlinks],
             )
         files: dict[str, Any] = {}
+        monthly: dict[str, dict[str, Any]] = defaultdict(dict)
         total = 0
         for rel, p in regular:
+            if partitions is not None and rel.startswith("manifests/"):
+                if not _PARTITION.fullmatch(rel) or rel not in partitions:
+                    raise StoreIntegrityError(f"unexpected manifest partition {rel}")
+                continue
             # Size, digest and row count all come from the same read, so the entry describes
             # one version of the file even if something else touches it meanwhile.
             entry = _scan_file_entry(p, count_rows=rel.endswith(".jsonl"))
-            files[rel] = entry
             total += entry["bytes"]
+            month = _file_month(rel) if partitions is not None else None
+            if month:
+                monthly[f"manifests/{month}.json"][rel] = entry
+            else:
+                files[rel] = entry
+        if partitions is not None:
+            if any(k.startswith("manifests/") and k not in monthly for k in partitions):
+                raise StoreIntegrityError("refusing to drop a manifest partition")
+            for rel, entries in monthly.items():
+                payload = dumps(entries) + "\n"
+                data = payload.encode("utf-8")
+                if rel not in partitions or self._verified_bytes(self.root / rel, partitions[rel]) != data:
+                    self.write_text(rel, payload)
+                files[rel] = {"bytes": len(data), "sha256": sha256_bytes(data)}
+                total += len(data)
         doc = {
             "dataset": self.dataset,
-            "schema_version": SCHEMA_VERSION,
+            "schema_version": 4 if partitions is not None else SCHEMA_VERSION,
             "generated_at": generated_at,
             "collector_commit": collector_commit,
             "total_bytes": total,
-            "files": files,
+            "root_files" if partitions is not None else "files": files,
         }
         self.write_json("manifest.json", doc)
         if self._txn_depth > 0:
@@ -1674,9 +1777,10 @@ class Store:
         if not _is_int(total_bytes) or total_bytes < 0:
             bad.append("manifest.json invalid total_bytes")
 
-        manifest_files = doc.get("files")
-        if not isinstance(manifest_files, dict):
-            bad.append("manifest.json invalid files map")
+        try:
+            manifest_files = self._manifest_files(doc)
+        except _QueryMismatch as exc:
+            bad.append(str(exc))
             return bad
 
         root_resolved = self.root.resolve()
