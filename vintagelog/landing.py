@@ -41,6 +41,15 @@ class LandingError(Exception):
     """Raised when OIDC token acquisition, Worker URL validation, or run pulling fails."""
 
 
+class PullLimitError(LandingError):
+    """A capped pull with the validated run prefix available to the collector."""
+
+    def __init__(self, message: str, runs: list[dict[str, Any]], version: str | None) -> None:
+        super().__init__(message)
+        self.runs = runs
+        self.version = version
+
+
 def parse_run_id_utc(run_id: str) -> datetime:
     """Extract the UTC timestamp prefix from a valid ``RUN_ID`` string."""
     if not isinstance(run_id, str) or not RUN_ID.match(run_id):
@@ -216,7 +225,8 @@ def pull(
     Requires ``allowed_origins``, rejects unexpected cursor values, enforces the
     shared ``WIRE_BUDGET_BYTES`` limit, disables redirects, and records any ``unsupported``
     oversized runs, ``unreadable_runs`` and ``invalid_keys`` (KV keys under ``run/`` that are not
-    run ids) reported by the Worker.
+    run ids) reported by the Worker. A response-cap error exposes the validated prefix
+    via ``PullLimitError`` without changing the successful return contract.
     """
     base = worker_base(worker_url, allowed_origins=allowed_origins)
     if not isinstance(token, str) or not token.strip():
@@ -329,9 +339,11 @@ def pull(
         states.add(state)
         cursor, continuation = state
     else:
-        raise LandingError(
+        raise PullLimitError(
             f"worker: exceeded maximum pull pages ({MAX_PAGES}); "
-            "pull more often, use a slower Worker cron, or reduce KEEP_S (retention)"
+            "pull more often, use a slower Worker cron, or reduce KEEP_S (retention)",
+            sorted(runs, key=lambda r: r["run_id"]),
+            version,
         )
 
     runs.sort(key=lambda r: r["run_id"])

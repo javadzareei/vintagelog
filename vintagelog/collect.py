@@ -1233,6 +1233,15 @@ def pull_worker(
         # Backfill may extend the window, never skip pending or recent runs.
         after = min(after, worker_after) if after is not None else worker_after
 
+    # Resume a previously capped pull from a durable, already stored run ID rather than
+    # spending the same response budget rereading its overlap prefix. Explicit backfills
+    # still take precedence. Pending runs remain recorded for reconciliation after catch-up.
+    resume_after = prior_w.get("resume_after")
+    if worker_after is None and isinstance(resume_after, str) and resume_after in seen:
+        after = resume_after
+    else:
+        resume_after = None
+
     done: list[dict[str, Any]] = []
     unsupported_batch: list[dict[str, Any]] = []
     unreadable_batch: list[str] = []
@@ -1243,16 +1252,22 @@ def pull_worker(
     try:
         landing.worker_base(worker_url, allowed_origins=worker_allowed_origins)
         jwt_token = token()
-        runs, version = landing.pull(
-            worker_url,
-            jwt_token,
-            after,
-            get=get,
-            allowed_origins=worker_allowed_origins,
-            unsupported_out=unsupported_batch,
-            unreadable_out=unreadable_batch,
-            invalid_keys_out=invalid_keys,
-        )
+        capped = False
+        try:
+            runs, version = landing.pull(
+                worker_url,
+                jwt_token,
+                after,
+                get=get,
+                allowed_origins=worker_allowed_origins,
+                unsupported_out=unsupported_batch,
+                unreadable_out=unreadable_batch,
+                invalid_keys_out=invalid_keys,
+            )
+        except landing.PullLimitError as exc:
+            runs, version = exc.runs, exc.version
+            capped = True
+            error = str(exc)
         batch_items: list[tuple[str, bool, dict[str, Any]]] = [
             (rec["run_id"], False, rec) for rec in runs
         ] + [(u["run_id"], True, u) for u in unsupported_batch]
@@ -1286,13 +1301,21 @@ def pull_worker(
                 if rid not in known_unsup_ids:
                     recorded_unsupported.append(dict(item))
                     known_unsup_ids.add(rid)
+        if capped:
+            # Every batch item is now stored, including already-known runs.
+            # Advance past that durable prefix even if this pull wrote nothing.
+            if batch_items:
+                resume_after = batch_items[-1][0]
+        else:
+            resume_after = None
         if unsupported_batch:
             ids_str = ", ".join(u["run_id"] for u in unsupported_batch)
             reasons = {str(u.get("reason") or "exceeds_wire_budget") for u in unsupported_batch}
             if reasons == {"exceeds_wire_budget"}:
-                error = f"worker: unsupported run(s) exceeding wire-byte budget: {ids_str}"
+                unsupported_error = f"worker: unsupported run(s) exceeding wire-byte budget: {ids_str}"
             else:
-                error = f"worker: unsupported run(s) ({', '.join(sorted(reasons))}): {ids_str}"
+                unsupported_error = f"worker: unsupported run(s) ({', '.join(sorted(reasons))}): {ids_str}"
+            error = f"{error}; {unsupported_error}" if error else unsupported_error
     except landing.LandingError as exc:
         error = str(exc)
 
@@ -1321,6 +1344,10 @@ def pull_worker(
             "unreconciled_gaps": recorded_gaps[-50:],
         }
     )
+    if resume_after is not None:
+        w["resume_after"] = resume_after
+    else:
+        w.pop("resume_after", None)
     # KV keys under run/ whose names are not valid run ids are never pulled; list them so
     # an operator can see and delete them.
     if invalid_keys:

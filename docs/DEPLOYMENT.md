@@ -140,8 +140,16 @@ cron (1,440 runs/day), the same retention keeps about 129,600 keys, passing
 add about 60 unread runs per pull (plus overlap). These estimates assume one
 stored run per trigger; actual limits depend on listing and response sizes.
 
-If the last allowed response still reports more data, the pull raises
-`worker: exceeded maximum pull pages` without returning the collected runs.
+If the last allowed response still reports more data, `landing.pull()` raises
+`PullLimitError` with the validated run prefix. The collector stores that prefix
+(and any reported unsupported runs), marks the pull incomplete
+(`worker.last_pull_ok=false`), and records `worker.resume_after` as the last
+returned run ID that is durably stored, even if the run was already known.
+The next pull resumes after that ID. A capped pull remains an error; if no
+run was returned or recorded as unsupported, the resume cursor does not advance.
+While catching up, forward progress takes precedence over overlap and pending-run
+reconciliation; normal overlap and pending-run recovery resume once the scan
+completes. Explicit backfills still take precedence.
 Pull more often or slow the Worker cron to reduce future backlogs; choose a
 smaller `KEEP_S` to bound retained keys. Shorter retention can expire unread
 runs, so choose it with the required recovery window in mind. Retention changes
