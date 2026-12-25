@@ -355,6 +355,10 @@ def hydrate_receipt(receipt: Mapping[str, Any], base_row: Mapping[str, Any]) -> 
         out["published_time"] = receipt["published_time"]
     if "collector_commit" in receipt:
         out["collector_commit"] = receipt["collector_commit"]
+    if "vintage_time" in receipt:
+        out["vintage_time"] = receipt["vintage_time"]
+    else:
+        out.pop("vintage_time", None)
     if "extra" in receipt:
         out["extra"] = dict(receipt["extra"] or {})
     elif isinstance(out.get("extra"), Mapping):
@@ -1486,6 +1490,31 @@ class Store:
             elif actual_sha != raw_sha:
                 bad.append(f"raw digest mismatch for {raw_path} in {context}")
 
+        def _check_vintage_time(row: Mapping[str, Any], context: str) -> None:
+            if "vintage_time" not in row or row["vintage_time"] is None:
+                return
+            vintage_raw = row["vintage_time"]
+            if not isinstance(vintage_raw, str):
+                bad.append(
+                    f"invalid vintage_time in {context}: expected timezone-aware ISO-8601 string"
+                )
+                return
+            try:
+                vintage_dt = parse_utc(vintage_raw)
+            except ValueError as exc:
+                bad.append(f"invalid vintage_time in {context}: {exc}")
+                return
+            try:
+                obs_dt = parse_utc(row["first_observed_time"])
+            except ValueError as exc:
+                bad.append(f"invalid first_observed_time in {context}: {exc}")
+                return
+            if vintage_dt > obs_dt:
+                bad.append(
+                    f"vintage_time ({vintage_raw}) is after first_observed_time "
+                    f"({row['first_observed_time']}) in {context}"
+                )
+
         # 1. Observations: raw digest checks + index per-source rows for receipt/revision verification
         obs_base = self.root / "obs"
         obs_sources: set[str] = set()
@@ -1514,6 +1543,7 @@ class Store:
                             ):
                                 bad.append(f"malformed observation fields in {ctx}")
                                 continue
+                            _check_vintage_time(row, ctx)
                             if isinstance(row.get("run_id"), str):
                                 key = (row["run_id"], int(r_order))
                                 legacy = _is_legacy_run_row(row)
@@ -1573,6 +1603,7 @@ class Store:
                             except ValueError:
                                 bad.append(f"invalid receipt timestamp in {ctx}")
                                 continue
+                            _check_vintage_time(rec, ctx)
                             base_row = idx.get((b_run, int(b_ord)))
                             if base_row is None:
                                 bad.append(f"dangling receipt base reference {(b_run, b_ord)} in {ctx}")
