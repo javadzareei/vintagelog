@@ -50,6 +50,7 @@ Every line in `obs/<source>/<YYYY-MM>.jsonl` is a canonical JSON object (sorted 
 | `first_observed_time` | `str` | First UTC ISO-8601 microsecond instant this collector saw this state (value, normalised value and unit, validation and issues). |
 | `available_time` | `str` | Earliest instant a live consumer could have known this row. Always equals `first_observed_time`, never earlier. |
 | `assumed_available_time` | `str` | **Estimate for historical analysis only** (see rules below). |
+| `vintage_time` | `str \| null` (optional) | UTC ISO-8601 instant when a provider originally published an imported vintage; must not be later than `first_observed_time`. Omitted or `null` on collected rows. |
 | `backfill` | `bool` | `true` for explicit backfill requests or older valid rows in a multi-row response; `false` for live newest valid observations and failed rows. |
 | `backfill_provenance` | `str \| null` | Schema 2: `"explicit_backfill"`, `"historical_in_batch"`, or `null` for live/failed rows. |
 | `unit` | `str` | Raw provider unit (e.g. `percent`, `index_0_100`). |
@@ -110,9 +111,14 @@ For any query instant `t` (UTC):
   - `known_from(row) = max(strict_eligible_at(available_time), strict_eligible_at(first_observed_time))`.
   - Strict queries never return a value before the instant it was first received.
 - **`basis="assumed"`** (**estimate for historical analysis only**):
-  - Clearly labelled as an estimate (`basis="assumed"`, `is_estimate=True` in `as_of()`, `vintage_as_of()`, and `daily()` outputs; `"observed"` queries set `is_estimate=False`); a lag alone cannot prove which vintage was public at an earlier instant.
+  - Clearly labelled as an estimate (`basis="assumed"`, `is_estimate=True` in `as_of()`, `vintage_as_of()`, and `daily()` outputs; `"observed"` queries set `is_estimate=False`, and `"vintage"` sets `is_estimate=True`); a lag alone cannot prove which vintage was public at an earlier instant.
   - For an original (initial receipt in receipt order) row: `known_from(row) = max(assumed_available_time, min(published_time, first_observed_time))` (when `published_time` is present; otherwise `assumed_available_time`).
   - For any subsequent receipt of the same event (either a value revision or a validation-state transition in canonical receipt order): `known_from(row) = max(assumed_available_time, strict_eligible_at(first_observed_time))`. Revisions and later validation-state transitions are never projected backward before their own receipt.
+- **`basis="vintage"`** (**estimate for historical analysis only**):
+  - Uses optional `vintage_time` as `known_from(row)` for both original rows and revisions, so imported historical vintages become visible at the provider's release instant while `basis="observed"` stays strictly tied to receipt time.
+  - Rows without `vintage_time` fall back to the `basis="assumed"` rules above, allowing mixed stores of imported history and live collection.
+  - When an event contains any row with `vintage_time`, rows for that event are ordered by their knowledge time (breaking ties by canonical receipt order) before collapsing equivalent consecutive states and computing `revises`.
+  - Clearly labelled as an estimate (`basis="vintage"`, `is_estimate=True` in `as_of()`, `vintage_as_of()`, `daily()`, and `vintagelog.pandas.as_of_join()` outputs).
 
 Given eligible rows (`known_from <= t`):
 
@@ -153,7 +159,7 @@ Given eligible rows (`known_from <= t`):
 2. **Manifest schema and field types**: root must be a JSON object with valid `dataset`, `schema_version` (`1`, `2`, or `3`), timezone-aware `generated_at`, `collector_commit` (`str | null`), integer `total_bytes`, and `files` map where every entry has non-negative integer `bytes`, 64-hex `sha256`, and mandatory integer `rows` for every `.jsonl` file.
 3. **Per-file integrity and totals**: missing files, changed byte sizes or SHA-256 digests, `.jsonl` row-count mismatches, and `total_bytes` mismatch against the sum of listed file sizes.
 4. **Path safety, symlinks, and completeness**: requires canonical relative POSIX keys (rejecting absolute paths, `..`, `./`, `//`, and backslashes), rejects symlinks anywhere in the store without following them, flags leftover `*.tmp` files, and flags any unlisted regular file on disk.
-5. **Raw archive provenance and receipt back-references**: verifies via bounded streaming gzip decompression (capped at `MAX_RAW_DECOMPRESSED_BYTES = 8 MiB`) that every observation row in `obs/`, every compact confirmation receipt in `receipts/` (plus its `(base_run_id, base_source_order)` target in `obs/`), and every source entry (including paginated `raw_pages`) in `runs/` references a listed raw `.json.gz` archive whose decompressed body SHA-256 matches the recorded digest.
+5. **Raw archive provenance, receipt back-references, and `vintage_time`**: verifies via bounded streaming gzip decompression (capped at `MAX_RAW_DECOMPRESSED_BYTES = 8 MiB`) that every observation row in `obs/`, every compact confirmation receipt in `receipts/` (plus its `(base_run_id, base_source_order)` target in `obs/`), and every source entry (including paginated `raw_pages`) in `runs/` references a listed raw `.json.gz` archive whose decompressed body SHA-256 matches the recorded digest. Optional `vintage_time` on observations and receipts must be a timezone-aware ISO-8601 instant no later than `first_observed_time`.
 6. **Revision log consistency**: verifies that every `revisions/<source>.jsonl` matches the revision log deterministically derived from `obs/<source>/*.jsonl` plus `receipts/<source>/*.jsonl`.
 
 ### Pre-collection guard, recovery, missing stores, and external trust anchor

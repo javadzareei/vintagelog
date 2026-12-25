@@ -46,6 +46,6 @@ def test_daily_matches_vintage_across_clock_changes():
                     "reference_period": row.get("reference_period"),
                     "known_from": load._iso(known) if known else None,
                     "age_h": round(age / 3600, 2) if age is not None else None,
-                    "backfill": row.get("backfill"), "basis": basis, "is_estimate": basis == "assumed",
+                    "backfill": row.get("backfill"), "basis": basis, "is_estimate": basis != "observed",
                 })
             assert actual == expected

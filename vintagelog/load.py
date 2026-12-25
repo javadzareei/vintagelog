@@ -10,11 +10,16 @@ nothing later:
     uses ``assumed_available_time`` (bounded below by explicit ``published_time`` when present)
     while still gating revisions by ``first_observed_time <= t``. Assumed availability is an
     estimate and never proves a value was public at that instant.
+  - ``basis="vintage"`` (**estimate for historical analysis only**): uses optional
+    ``vintage_time`` as ``known_from`` for both originals and revisions so imported historical
+    vintages are visible at the provider's release time while keeping ``observed`` strict. Rows
+    without ``vintage_time`` fall back to the ``assumed`` rules.
 
 Predecessor links (``revises``), duplicate transitions, and original/revision classification are
 computed in canonical receipt order (``first_observed_time``, ``run_id``, ``source_order``), so
 out-of-order ingestion never rewrites history and ``revises`` only exposes metadata knowable at
-the query instant ``t``.
+the query instant ``t``. When ``basis="vintage"`` and an event includes rows with
+``vintage_time``, those rows are ordered by their knowledge time.
 
 Rows that failed validation are excluded by default. Naive ``datetime`` objects are rejected to
 prevent accidental local-timezone look-ahead shifts.
@@ -38,7 +43,7 @@ from vintagelog._time import (
 from vintagelog._values import same_state, same_value
 from vintagelog.store import Store
 
-BASES = ("observed", "assumed")
+BASES = ("observed", "assumed", "vintage")
 
 
 def _iso(t: datetime) -> str:
@@ -146,12 +151,99 @@ def revision_history(
     return result
 
 
+def _effective_chain_vintage(
+    event_rows: list[dict[str, Any]],
+    cutoff: datetime,
+) -> list[tuple[dict[str, Any], datetime, dict[str, Any] | None]]:
+    """Order an event's rows by knowledge time when at least one row carries ``vintage_time``."""
+    ordered = sorted(event_rows, key=obs_order_key)
+    entries: list[tuple[datetime, tuple[datetime, str, int], dict[str, Any], dict[str, Any] | None]] = []
+    last_row: dict[str, Any] | None = None
+    transition_assumed_dt: datetime | None = None
+    is_rev = False
+    for row in ordered:
+        stored_comp_rev: dict[str, Any] | None = None
+        if last_row is None:
+            stored_rev = row.get("revises")
+            if isinstance(stored_rev, dict) and stored_rev.get("first_observed_time"):
+                rev_dt = parse_utc(str(stored_rev["first_observed_time"]))
+                row_dt = parse_utc(str(row["first_observed_time"]))
+                if rev_dt < row_dt:
+                    is_rev = True
+                    stored_comp_rev = {
+                        "value": stored_rev.get("value"),
+                        "first_observed_time": stored_rev["first_observed_time"],
+                    }
+            else:
+                val_change = row.get("validation_change")
+                if isinstance(val_change, dict) and val_change.get("previous_first_observed_time"):
+                    prev_dt = parse_utc(str(val_change["previous_first_observed_time"]))
+                    row_dt = parse_utc(str(row["first_observed_time"]))
+                    if prev_dt < row_dt:
+                        is_rev = True
+            v_dt = _vintage_time_dt(row)
+            known_dt = v_dt if v_dt is not None else _known_from_dt(row, "vintage", is_revision=is_rev)
+            transition_assumed_dt = _assumed_available_dt(row) if v_dt is None else None
+            entries.append((known_dt, obs_order_key(row), row, stored_comp_rev))
+            last_row = row
+        elif same_state(row, last_row):
+            v_dt = _vintage_time_dt(row)
+            if v_dt is not None:
+                entries.append((v_dt, obs_order_key(row), row, None))
+            elif not is_rev and transition_assumed_dt is not None:
+                continue
+            else:
+                known_dt = _known_from_dt(row, "vintage", is_revision=is_rev)
+                if transition_assumed_dt is not None:
+                    known_dt = max(known_dt, transition_assumed_dt)
+                entries.append((known_dt, obs_order_key(row), row, None))
+        else:
+            is_rev = True
+            v_dt = _vintage_time_dt(row)
+            known_dt = v_dt if v_dt is not None else _known_from_dt(row, "vintage", is_revision=True)
+            transition_assumed_dt = _assumed_available_dt(row) if v_dt is None else None
+            entries.append((known_dt, obs_order_key(row), row, None))
+            last_row = row
+
+    entries.sort(key=lambda item: (item[0], item[1]))
+    chain: list[tuple[dict[str, Any], datetime, dict[str, Any] | None]] = []
+    prev_row: dict[str, Any] | None = None
+    for known_dt, _, row, stored_comp_rev in entries:
+        if known_dt > cutoff:
+            continue
+        if prev_row is not None and same_state(row, prev_row):
+            continue
+        if prev_row is None:
+            comp_rev = (
+                stored_comp_rev
+                if (
+                    stored_comp_rev is not None
+                    and parse_utc(str(stored_comp_rev["first_observed_time"])) <= cutoff
+                )
+                else None
+            )
+        else:
+            comp_rev = (
+                {
+                    "value": prev_row["value"],
+                    "first_observed_time": prev_row["first_observed_time"],
+                }
+                if not same_value(row["value"], prev_row["value"])
+                else None
+            )
+        chain.append((row, known_dt, comp_rev))
+        prev_row = row
+    return chain
+
+
 def _effective_chain(
     event_rows: list[dict[str, Any]],
     cutoff: datetime,
     basis: str,
 ) -> list[tuple[dict[str, Any], datetime, dict[str, Any] | None]]:
     """Order receipts for one event and compute revision status and predecessor metadata."""
+    if basis == "vintage" and any(row.get("vintage_time") is not None for row in event_rows):
+        return _effective_chain_vintage(event_rows, cutoff)
     if basis == "observed":
         event_rows = [
             row for row in event_rows if _known_from_dt(row, basis, is_revision=False) <= cutoff
@@ -184,14 +276,14 @@ def _effective_chain(
                         is_rev = True
         elif same_state(row, last_row):
             # Keep the first eligible receipt of this transition. Under
-            # basis="assumed", a later equivalent receipt can only clear a
-            # legacy +1s strict_eligible_at guard on a revision; it must never
-            # make the transition known earlier than its first receipt.
+            # basis="assumed" (and "vintage" fallback), a later equivalent receipt
+            # can only clear a legacy +1s strict_eligible_at guard on a revision;
+            # it must never make the transition known earlier than its first receipt.
             if not eligible_in_transition:
-                if basis == "assumed" and not is_rev:
+                if basis in ("assumed", "vintage") and not is_rev:
                     continue
                 known_dt = _known_from_dt(row, basis, is_revision=is_rev)
-                if basis == "assumed" and transition_assumed_dt is not None:
+                if basis in ("assumed", "vintage") and transition_assumed_dt is not None:
                     known_dt = max(known_dt, transition_assumed_dt)
                 if known_dt <= cutoff:
                     chain.append((row, known_dt, comp_rev))
@@ -208,12 +300,20 @@ def _effective_chain(
                 else None
             )
         known_dt = _known_from_dt(row, basis, is_revision=is_rev)
-        transition_assumed_dt = _assumed_available_dt(row) if basis == "assumed" else None
+        transition_assumed_dt = _assumed_available_dt(row) if basis in ("assumed", "vintage") else None
         eligible_in_transition = known_dt <= cutoff
         if eligible_in_transition:
             chain.append((row, known_dt, comp_rev))
         last_row = row
     return chain
+
+
+def _vintage_time_dt(row: dict[str, Any]) -> datetime | None:
+    """Return the parsed UTC ``vintage_time`` for ``row``, or ``None`` if absent."""
+    raw = row.get("vintage_time")
+    if raw is None:
+        return None
+    return parse_utc(raw)
 
 
 def _assumed_available_dt(row: dict[str, Any]) -> datetime:
@@ -238,6 +338,14 @@ def _known_from_dt(row: dict[str, Any], basis: str, *, is_revision: bool) -> dat
         if is_revision:
             return max(assumed_dt, obs_strict)
         return assumed_dt
+    if basis == "vintage":
+        vintage_dt = _vintage_time_dt(row)
+        if vintage_dt is not None:
+            return vintage_dt
+        assumed_dt = _assumed_available_dt(row)
+        if is_revision:
+            return max(assumed_dt, obs_strict)
+        return assumed_dt
     raise ValueError(f"basis must be one of {BASES}")
 
 
@@ -258,10 +366,12 @@ def _vintage_with_known(
 
     result: list[tuple[dict[str, Any], datetime]] = []
     for ev_dt in sorted(by_event):
-        chain = _effective_chain(by_event[ev_dt], t_utc, basis)
+        ev_rows = by_event[ev_dt]
+        has_vintage = basis == "vintage" and any(r.get("vintage_time") is not None for r in ev_rows)
+        chain = _effective_chain(ev_rows, t_utc, basis)
         if chain:
             row, known_dt, exposed_rev = chain[-1]
-            if exposed_rev is not None:
+            if exposed_rev is not None and not has_vintage:
                 rev_time = str(exposed_rev["first_observed_time"])
                 rev_known = (
                     strict_eligible_at(rev_time) if basis == "observed" else parse_utc(rev_time)
@@ -271,7 +381,7 @@ def _vintage_with_known(
             out_row = dict(row)
             out_row["revises"] = exposed_rev
             out_row["basis"] = basis
-            out_row["is_estimate"] = basis == "assumed"
+            out_row["is_estimate"] = basis != "observed"
             result.append((out_row, known_dt))
     return result
 
@@ -283,9 +393,9 @@ def vintage_as_of(
 ) -> list[dict[str, Any]]:
     """Return the full point-in-time vintage as of ``t``: per event, the latest known revision.
 
-    Each returned observation dict carries ``basis`` and ``is_estimate`` (``True`` when
-    ``basis="assumed"``). Results are sorted ascending by parsed UTC ``event_time``. Raises
-    ``ValueError`` if ``t`` is naive or ``basis`` is invalid.
+    Each returned observation dict carries ``basis`` and ``is_estimate`` (``True`` for
+    ``basis="assumed"`` and ``basis="vintage"``). Results are sorted ascending by parsed UTC
+    ``event_time``. Raises ``ValueError`` if ``t`` is naive or ``basis`` is invalid.
     """
     return [row for row, _ in _vintage_with_known(series_rows, t, basis)]
 
@@ -297,9 +407,9 @@ def as_of(
 ) -> dict[str, Any] | None:
     """Return the latest known observation (latest ``event_time`` and its latest revision) at ``t``.
 
-    The returned dict carries ``basis`` and ``is_estimate`` (``True`` when ``basis="assumed"``).
-    Returns ``None`` if no observation was known by ``t``. Raises ``ValueError`` if ``t`` is naive
-    or ``basis`` is invalid.
+    The returned dict carries ``basis`` and ``is_estimate`` (``True`` for ``basis="assumed"`` and
+    ``basis="vintage"``). Returns ``None`` if no observation was known by ``t``. Raises
+    ``ValueError`` if ``t`` is naive or ``basis`` is invalid.
     """
     vintage = _vintage_with_known(series_rows, t, basis)
     return vintage[-1][0] if vintage else None
@@ -309,8 +419,8 @@ def _receipt_schedule(
     series_rows: list[dict[str, Any]], basis: str
 ) -> tuple[dict[datetime, list[dict[str, Any]]], list[tuple[datetime, datetime]]]:
     # A chain can change only when a receipt becomes eligible. Under the
-    # assumed basis the original and revision thresholds can differ. Schedule
-    # both and let _effective_chain decide which actually applies.
+    # assumed and vintage bases the original and revision thresholds can differ.
+    # Schedule both and let _effective_chain decide which actually applies.
     by_event: dict[datetime, list[dict[str, Any]]] = defaultdict(list)
     changes: list[tuple[datetime, datetime]] = []
     for row in series_rows:
@@ -318,8 +428,8 @@ def _receipt_schedule(
         by_event[event].append(row)
         known = _known_from_dt(row, basis, is_revision=False)
         changes.append((known, event))
-        if basis == "assumed":
-            revision = max(known, strict_eligible_at(str(row["first_observed_time"])))
+        if basis in ("assumed", "vintage"):
+            revision = _known_from_dt(row, basis, is_revision=True)
             if revision != known:
                 changes.append((revision, event))
     changes.sort()
@@ -348,8 +458,9 @@ def daily(
         ``"shift_forward"`` (default, exact first valid instant after the gap),
         ``"shift_backward"`` (last valid microsecond before the gap), or ``"raise"``.
 
-    When ``basis="assumed"``, each row is explicitly labelled ``is_estimate=True`` because assumed
-    availability is an estimate for historical analysis only.
+    When ``basis="assumed"`` or ``basis="vintage"``, each row is explicitly labelled
+    ``is_estimate=True`` because assumed and imported vintage availability are estimates for
+    historical analysis only.
     """
     if basis not in BASES:
         raise ValueError(f"basis must be one of {BASES}")
@@ -399,7 +510,7 @@ def daily(
                 "age_h": age_h,
                 "backfill": None if r is None else r["backfill"],
                 "basis": basis,
-                "is_estimate": basis == "assumed",
+                "is_estimate": basis != "observed",
             }
         )
         d += timedelta(days=1)

@@ -497,7 +497,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--basis",
         choices=load.BASES,
         default="observed",
-        help="availability basis: 'observed' (strict receipt) or 'assumed' (historical lag estimate only)",
+        help=(
+            "availability basis: 'observed' (strict receipt), 'assumed' (historical lag estimate), "
+            "or 'vintage' (imported vintage_time estimate, falling back to 'assumed')"
+        ),
     )
     p_asof.add_argument("--include-failed", action="store_true", help="include rows that failed validation")
     p_asof.add_argument(
