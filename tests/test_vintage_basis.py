@@ -338,6 +338,25 @@ def test_daily_matches_as_of_for_random_mixed_histories() -> None:
             assert shown["value_norm"] == (None if answer is None else answer["value_norm"])
 
 
+def test_malformed_stored_validation_change_names_the_row() -> None:
+    row = {
+        **_row(vintage_time=V1_TEXT),
+        "revises": {"value": "99.0", "first_observed_time": IMPORT_TIME},
+        "validation_change": {
+            "previous_first_observed_time": "not-a-timestamp",
+        },
+    }
+
+    with pytest.raises(ValueError) as exc_info:
+        load.as_of([row], IMPORT_DT, basis="vintage")
+
+    message = str(exc_info.value)
+    assert "previous_first_observed_time" in message
+    assert f"event_time {EVENT_Q3!r}" in message
+    assert f"first_observed_time {IMPORT_TIME!r}" in message
+    assert "Invalid isoformat string" in message
+
+
 def test_validation_change_follows_vintage_time_too() -> None:
     failed = {**_row(vintage_time=V1_TEXT, source_order=0), "validation": "fail", "issues": ["late"]}
     passed = {

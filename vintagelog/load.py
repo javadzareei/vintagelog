@@ -153,6 +153,20 @@ def revision_history(
     return result
 
 
+def _parse_validation_change_predecessor_time(
+    row: dict[str, Any], validation_change: dict[str, Any]
+) -> datetime:
+    """Parse a stored validation predecessor time with context for its observation row."""
+    try:
+        return parse_utc(str(validation_change["previous_first_observed_time"]))
+    except ValueError as exc:
+        raise ValueError(
+            "invalid validation_change.previous_first_observed_time in row for "
+            f"event_time {row.get('event_time')!r}, "
+            f"first_observed_time {row.get('first_observed_time')!r}: {exc}"
+        ) from exc
+
+
 def _effective_chain_vintage(
     event_rows: list[dict[str, Any]],
     cutoff: datetime,
@@ -179,7 +193,7 @@ def _effective_chain_vintage(
             else:
                 val_change = row.get("validation_change")
                 if isinstance(val_change, dict) and val_change.get("previous_first_observed_time"):
-                    prev_dt = parse_utc(str(val_change["previous_first_observed_time"]))
+                    prev_dt = _parse_validation_change_predecessor_time(row, val_change)
                     row_dt = parse_utc(str(row["first_observed_time"]))
                     if prev_dt < row_dt:
                         is_rev = True
@@ -256,7 +270,7 @@ def _with_vintage_validation_change(
         first_receipt
         and isinstance(stored, dict)
         and stored.get("previous_first_observed_time")
-        and parse_utc(str(stored["previous_first_observed_time"])) <= cutoff
+        and _parse_validation_change_predecessor_time(row, stored) <= cutoff
     ):
         change = stored
     if change == stored:
@@ -317,7 +331,7 @@ def _effective_chain(
             else:
                 val_change = row.get("validation_change")
                 if isinstance(val_change, dict) and val_change.get("previous_first_observed_time"):
-                    prev_dt = parse_utc(str(val_change["previous_first_observed_time"]))
+                    prev_dt = _parse_validation_change_predecessor_time(row, val_change)
                     row_dt = parse_utc(str(row["first_observed_time"]))
                     if prev_dt < row_dt:
                         is_rev = True
