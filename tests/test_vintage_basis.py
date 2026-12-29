@@ -237,8 +237,10 @@ def test_random_imports_show_the_latest_vintage_and_no_later_time_in_revises() -
         for order in range(rng.randrange(1, 7)):
             received = rng.choice(receipts)
             released = received - timedelta(days=rng.randrange(0, 12))
+            drawn = rng.randrange(3)
             rows.append(_row(
-                value=str(rng.randrange(3)),
+                value=str(drawn),
+                value_norm=float(drawn),
                 first_observed_time=received.isoformat(),
                 vintage_time=released.isoformat(),
                 run_id=received.isoformat(),
@@ -255,7 +257,8 @@ def test_random_imports_show_the_latest_vintage_and_no_later_time_in_revises() -
             newest = max(
                 known, key=lambda r: (r["vintage_time"], r["first_observed_time"], r["source_order"])
             )
-            assert answer is not None and answer["value"] == newest["value"]
+            assert answer is not None
+            assert (answer["value"], answer["value_norm"]) == (newest["value"], newest["value_norm"])
             if answer["revises"] is not None:
                 assert answer["revises"]["value"] != answer["value"]
                 assert datetime.fromisoformat(answer["revises"]["vintage_time"]) <= t
@@ -275,6 +278,64 @@ def test_older_vintage_imported_after_a_newer_one(tmp_path: Path) -> None:
     at_v2 = load.as_of(rows, V2, basis="vintage")
     assert at_v2 is not None and at_v2["value"] == "100.0"
     assert at_v2["revises"] == {"value": "101.0", "first_observed_time": None, "vintage_time": V1_TEXT}
+
+
+def _collected(value: str, received: str, assumed: str | None = None) -> dict[str, Any]:
+    return _row(
+        value=value, value_norm=float(value), first_observed_time=received,
+        assumed_available_time=assumed or received, run_id=received,
+    )
+
+
+def test_confirmation_does_not_move_an_import_before_its_release() -> None:
+    rows = [
+        _row(
+            value="1", value_norm=1.0, first_observed_time="2026-11-20T00:00:00Z",
+            vintage_time="2026-11-10T00:00:00Z", run_id="a",
+        ),
+        _collected("1", "2026-11-25T00:00:00Z", assumed="2026-11-01T00:00:00Z"),
+    ]
+    assert load.as_of(rows, datetime(2026, 11, 9, tzinfo=UTC), basis="vintage") is None
+    days = load.daily(rows, date(2026, 11, 1), date(2026, 11, 30), decision_time=time(0, 0), basis="vintage")
+    assert {r["known_from"] for r in days} == {None, "2026-11-10T00:00:00.000000Z"}
+
+
+def test_confirmation_after_an_imported_release_brings_its_value_back() -> None:
+    rows = [
+        _collected("1", "2026-11-10T00:00:00Z"),
+        _collected("1", "2026-11-20T00:00:00Z"),
+        _row(
+            value="2", value_norm=2.0, first_observed_time="2026-11-25T00:00:00Z",
+            vintage_time="2026-11-15T00:00:00Z", run_id="z",
+        ),
+    ]
+    for day, value in ((10, "1"), (14, "1"), (15, "2"), (19, "2"), (20, "1"), (30, "1")):
+        answer = load.as_of(rows, datetime(2026, 11, day, 12, tzinfo=UTC), basis="vintage")
+        assert answer is not None and answer["value"] == value, day
+
+
+def test_daily_matches_as_of_for_random_mixed_histories() -> None:
+    rng = Random(7)
+    origin = datetime(2026, 11, 1, tzinfo=UTC)
+    for _ in range(100):
+        rows = []
+        for order in range(rng.randrange(2, 7)):
+            received = origin + timedelta(days=rng.randrange(5, 30))
+            drawn = rng.randrange(2)
+            released = None
+            if rng.random() < 0.5:
+                released = (received - timedelta(days=rng.randrange(10))).isoformat()
+            rows.append(_row(
+                value=str(drawn), value_norm=float(drawn), first_observed_time=received.isoformat(),
+                assumed_available_time=(origin + timedelta(days=rng.randrange(30))).isoformat(),
+                vintage_time=released, run_id=received.isoformat(), source_order=order,
+            ))
+        days = load.daily(
+            rows, date(2026, 11, 1), date(2026, 12, 2), decision_time=time(0, 0), basis="vintage"
+        )
+        for offset, shown in enumerate(days):
+            answer = load.as_of(rows, origin + timedelta(days=offset), basis="vintage")
+            assert shown["value_norm"] == (None if answer is None else answer["value_norm"])
 
 
 def test_validation_change_follows_vintage_time_too() -> None:
