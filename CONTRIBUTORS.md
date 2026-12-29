@@ -45,11 +45,16 @@ Maintainer: [@javadzareei](https://github.com/javadzareei)
 - [@Vedantaware15](https://github.com/Vedantaware15)
   - [#57](https://github.com/javadzareei/vintagelog/pull/57) Report out-of-range UTC conversions without a traceback
   - [#84](https://github.com/javadzareei/vintagelog/pull/84) Add an optional offline Worker deployment smoke test
+  - [#101](https://github.com/javadzareei/vintagelog/pull/101) Document Worker pull limits and clarify pagination error
+  - [#103](https://github.com/javadzareei/vintagelog/pull/103) Preserve validated Worker runs when a pull reaches the response cap
 - [@Apeksha9389](https://github.com/Apeksha9389)
   - [#18](https://github.com/javadzareei/vintagelog/pull/18) Reject unordered parser output
 - [@mdabydeen](https://github.com/mdabydeen)
   - [#91](https://github.com/javadzareei/vintagelog/pull/91) Fail collect --allow-partial when the Worker pull failed
+  - [#98](https://github.com/javadzareei/vintagelog/pull/98) Reject non-table parser\_options with a config error
 - [@RiyanshJaiswal](https://github.com/RiyanshJaiswal)
   - [#38](https://github.com/javadzareei/vintagelog/pull/38) Require explicit evidence for assumed backfill timing
 - [@arin30](https://github.com/arin30)
   - [#58](https://github.com/javadzareei/vintagelog/pull/58) fix: reject duplicate series IDs within a source
+- [@gravion-ux](https://github.com/gravion-ux)
+  - [#105](https://github.com/javadzareei/vintagelog/pull/105) test: pin quality-report and time-helper rules

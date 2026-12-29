@@ -331,26 +331,263 @@ class WorkerPathTest(unittest.TestCase):
             landing.pull(WORKER, "h.p.s", None, get=incomplete, allowed_origins=[WORKER])
         self.assertEqual(len(incomplete.urls), landing.MAX_PAGES)
 
-    def test_pull_page_limit_does_not_advance_stored_cursor(self) -> None:
-        """A failed pull does not ingest its successful prefix or advance the next pull."""
+    def test_pull_page_limit_preserves_progress_and_resumes(self) -> None:
+        """A capped pull stores its prefix, and the next pull finishes the backlog."""
         runs = [
             worker_run(
                 self.registry, T0 + timedelta(minutes=i), answers((200, self.fng), (200, self.metrics))
             )
             for i in range(3)
         ]
+        ids = [run["run_id"] for run in runs]
         worker = FakeWorker(runs, page=1)
         with patch.object(landing, "MAX_PAGES", 2):
-            for _ in range(2):
-                out = self.process(worker, self.direct_answers())
-                self.assertEqual(out["worker_runs"], [])
-                state = Store(self.root).status()["worker"]
-                self.assertFalse(state["last_pull_ok"])
-                self.assertEqual(state["runs_stored_last_pull"], 0)
-                self.assertIsNone(state["last_run_id"])
-                self.assertIsNone(state["cursor_after"])
-        self.assertEqual(len(worker.urls), 4)
-        self.assertEqual(worker.urls[:2], worker.urls[2:])
+            first = self.process(worker, self.direct_answers())
+            self.assertEqual([run["run_id"] for run in first["worker_runs"]], ids[:2])
+            state = Store(self.root).status()["worker"]
+            self.assertFalse(state["last_pull_ok"])
+            self.assertIn("exceeded maximum pull pages", state["last_pull_error"])
+            self.assertEqual(state["runs_stored_last_pull"], 2)
+            self.assertEqual(state["last_run_id"], ids[1])
+            self.assertEqual(state["resume_after"], ids[1])
+            self.assertEqual(Store(self.root).verify_manifest(), [])
+
+            second = self.process(worker, self.direct_answers())
+            self.assertEqual([run["run_id"] for run in second["worker_runs"]], ids[2:])
+            state = Store(self.root).status()["worker"]
+            self.assertTrue(state["last_pull_ok"])
+            self.assertEqual(state["runs_stored_last_pull"], 1)
+            self.assertEqual(state["last_run_id"], ids[2])
+            self.assertIsNone(state["last_pull_error"])
+            self.assertNotIn("resume_after", state)
+            self.assertEqual(Store(self.root).verify_manifest(), [])
+        self.assertEqual(
+            [run["run_id"] for run in Store(self.root).runs() if run["trigger"] == landing.TRIGGER],
+            ids,
+        )
+        self.assertEqual(len(worker.urls), 3)
+        self.assertIn(f"after={ids[1]}", worker.urls[2])
+
+    def test_pull_page_limit_without_progress_stays_an_error(self) -> None:
+        """Empty scan pages cannot establish a durable resume cursor."""
+        urls: list[str] = []
+
+        def scan(url: str, **_kwargs: Any) -> FetchResult:
+            urls.append(url)
+            doc = {"runs": [], "more": True, "continuation": str(len(urls))}
+            return FetchResult(url=url, status=200, body=json.dumps(doc).encode())
+
+        with patch.object(landing, "MAX_PAGES", 2):
+            with self.assertRaisesRegex(landing.LandingError, "exceeded maximum pull pages"):
+                landing.pull(WORKER, "h.p.s", None, get=scan, allowed_origins=[WORKER])
+            store = Store(self.root)
+            done = collect.pull_worker(
+                store, self.registry, WORKER, collector_commit="abc", get=scan,
+                worker_allowed_origins=[WORKER], token=lambda: "h.p.s", now=self.clock,
+            )
+        self.assertEqual(done, [])
+        state = store.status()["worker"]
+        self.assertFalse(state["last_pull_ok"])
+        self.assertIn("exceeded maximum pull pages", state["last_pull_error"])
+        self.assertNotIn("resume_after", state)
+        self.assertIsNone(state["last_run_id"])
+        self.assertEqual(len(urls), 4)
+
+    def test_duplicate_only_cap_advances_resume_without_success(self) -> None:
+        """Rereading known runs advances the scan but still reports the cap."""
+        runs = [
+            worker_run(
+                self.registry, T0 + timedelta(minutes=i), answers((200, self.fng), (200, self.metrics))
+            )
+            for i in range(3)
+        ]
+        self.process(FakeWorker(runs, page=1), self.direct_answers())
+        with patch.object(landing, "MAX_PAGES", 2):
+            result = self.process(FakeWorker(runs, page=1), self.direct_answers())
+        self.assertEqual(result["worker_runs"], [])
+        state = Store(self.root).status()["worker"]
+        self.assertFalse(state["last_pull_ok"])
+        self.assertEqual(state["runs_stored_last_pull"], 0)
+        self.assertIn("exceeded maximum pull pages", state["last_pull_error"])
+        self.assertEqual(state["resume_after"], runs[1]["run_id"])
+        self.assertEqual(state["last_run_id"], runs[-1]["run_id"])
+
+        with patch.object(landing, "MAX_PAGES", 2):
+            result = self.process(FakeWorker(runs, page=1), self.direct_answers())
+        self.assertEqual(result["worker_runs"], [])
+        state = Store(self.root).status()["worker"]
+        self.assertTrue(state["last_pull_ok"])
+        self.assertNotIn("resume_after", state)
+
+    def test_recovered_run_before_a_long_backlog_does_not_stop_the_pulls(self) -> None:
+        """A recovered early run cannot strand newer data behind known runs."""
+        runs = [
+            worker_run(
+                self.registry, T0 + timedelta(minutes=i), answers((200, self.fng), (200, self.metrics))
+            )
+            for i in range(6)
+        ]
+        ids = [run["run_id"] for run in runs]
+        store = Store(self.root)
+        unreadable = {ids[0]}
+        worker = FakeWorker(runs[:5], page=1)
+
+        def get(url: str, **kwargs: Any) -> FetchResult:
+            result = worker(url, **kwargs)
+            doc = json.loads(result.body)
+            hidden = [run["run_id"] for run in doc["runs"] if run["run_id"] in unreadable]
+            if hidden:
+                doc.update(runs=[], unreadable_runs=hidden, next_cursor=hidden[-1])
+            return FetchResult(url=url, status=200, body=json.dumps(doc).encode())
+
+        def pull() -> None:
+            collect.pull_worker(
+                store, self.registry, WORKER, collector_commit="abc", get=get,
+                worker_allowed_origins=[WORKER], token=lambda: "h.p.s", now=self.clock,
+                cursor_overlap=timedelta(seconds=30),
+            )
+
+        with patch.object(landing, "MAX_PAGES", 2):
+            for _ in range(3):
+                pull()
+            state = store.status()["worker"]
+            self.assertEqual(state["last_run_id"], ids[4])
+            self.assertEqual([item["run_id"] for item in state["pending_runs"]], ids[:1])
+            unreadable.clear()
+            worker = FakeWorker(runs, page=1)
+            pull()
+            self.assertEqual(store.status()["worker"]["resume_after"], ids[1])
+            pull()
+            state = store.status()["worker"]
+            self.assertEqual(state["runs_stored_last_pull"], 0)
+            self.assertFalse(state["last_pull_ok"])
+            self.assertEqual(state["resume_after"], ids[3])
+            pull()
+        self.assertEqual(
+            sorted(run["run_id"] for run in store.runs() if run["trigger"] == landing.TRIGGER),
+            ids,
+        )
+        state = store.status()["worker"]
+        self.assertTrue(state["last_pull_ok"])
+        self.assertEqual(state["pending_runs"], [])
+        self.assertNotIn("resume_after", state)
+
+    def test_pull_resumes_normal_overlap_after_catchup(self) -> None:
+        """A completed catch-up restores normal late-visible run reconciliation."""
+        runs = [
+            worker_run(
+                self.registry, T0 + timedelta(minutes=i), answers((200, self.fng), (200, self.metrics))
+            )
+            for i in (0, 2, 3)
+        ]
+        with patch.object(landing, "MAX_PAGES", 2):
+            self.process(FakeWorker(runs, page=1), self.direct_answers())
+            self.process(FakeWorker(runs, page=1), self.direct_answers())
+        self.assertNotIn("resume_after", Store(self.root).status()["worker"])
+
+        late = worker_run(
+            self.registry, T0 + timedelta(minutes=1), answers((200, self.fng), (200, self.metrics))
+        )
+        worker = FakeWorker([*runs, late], page=1)
+        recovered = self.process(worker, self.direct_answers())
+        self.assertEqual([run["run_id"] for run in recovered["worker_runs"]], [late["run_id"]])
+        state = Store(self.root).status()["worker"]
+        self.assertTrue(state["last_pull_ok"])
+        self.assertEqual(state["late_runs_recovered"], 1)
+        self.assertEqual(state["last_run_id"], runs[-1]["run_id"])
+        self.assertEqual(Store(self.root).verify_manifest(), [])
+
+    def test_pending_run_remains_tracked_during_catchup(self) -> None:
+        """A previously unreadable run is still recovered after the backlog drains."""
+        runs = [
+            worker_run(
+                self.registry, T0 + timedelta(minutes=i), answers((200, self.fng), (200, self.metrics))
+            )
+            for i in range(3)
+        ]
+        pending = worker_run(
+            self.registry, T0 - timedelta(hours=1), answers((200, self.fng), (200, self.metrics))
+        )
+        worker = FakeWorker(runs, page=1)
+
+        def first_get(url: str, **kwargs: Any) -> FetchResult:
+            result = worker(url, **kwargs)
+            doc = json.loads(result.body)
+            if len(worker.urls) == 1:
+                doc["unreadable_runs"] = [pending["run_id"]]
+            return FetchResult(url=url, status=200, body=json.dumps(doc).encode())
+
+        store = Store(self.root)
+        with patch.object(landing, "MAX_PAGES", 2):
+            collect.pull_worker(
+                store, self.registry, WORKER, collector_commit="abc", get=first_get,
+                worker_allowed_origins=[WORKER], token=lambda: "h.p.s", now=self.clock,
+            )
+            self.assertEqual(
+                [item["run_id"] for item in store.status()["worker"]["pending_runs"]],
+                [pending["run_id"]],
+            )
+            collect.pull_worker(
+                store, self.registry, WORKER, collector_commit="abc", get=worker,
+                worker_allowed_origins=[WORKER], token=lambda: "h.p.s", now=self.clock,
+            )
+        state = store.status()["worker"]
+        self.assertTrue(state["last_pull_ok"])
+        self.assertNotIn("resume_after", state)
+        self.assertEqual([item["run_id"] for item in state["pending_runs"]], [pending["run_id"]])
+        recovered = collect.pull_worker(
+            store, self.registry, WORKER, collector_commit="abc", get=FakeWorker([pending, *runs]),
+            worker_allowed_origins=[WORKER], token=lambda: "h.p.s", now=self.clock,
+        )
+        self.assertEqual([run["run_id"] for run in recovered], [pending["run_id"]])
+        self.assertEqual(store.status()["worker"]["pending_runs"], [])
+
+    def test_explicit_backfill_takes_precedence_over_resume(self) -> None:
+        """An operator can still request an earlier cursor during catch-up."""
+        runs = [
+            worker_run(
+                self.registry, T0 + timedelta(minutes=i), answers((200, self.fng), (200, self.metrics))
+            )
+            for i in range(3)
+        ]
+        with patch.object(landing, "MAX_PAGES", 2):
+            self.process(FakeWorker(runs, page=1), self.direct_answers())
+        store = Store(self.root)
+        self.assertIn("resume_after", store.status()["worker"])
+        older = (T0 - timedelta(days=1)).strftime("%Y%m%dT%H%M%SZ")
+        worker = FakeWorker(runs)
+        collect.pull_worker(
+            store, self.registry, WORKER, collector_commit="abc", get=worker,
+            worker_allowed_origins=[WORKER], token=lambda: "h.p.s", now=self.clock, worker_after=older,
+        )
+        self.assertIn(f"after={older}", worker.urls[0])
+        self.assertNotIn("resume_after", store.status()["worker"])
+
+    def test_transport_failure_does_not_return_partial_progress(self) -> None:
+        """Only a response-cap failure is eligible for partial ingestion."""
+        run = worker_run(self.registry, T0, answers((200, self.fng), (200, self.metrics)))
+        calls = 0
+
+        def worker_get(url: str, **_kwargs: Any) -> FetchResult:
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                return FetchResult(url=url, status=200, body=json.dumps({
+                    "runs": [run], "more": True,
+                }).encode())
+            return FetchResult(url=url, status=503, error="HTTP 503")
+
+        store = Store(self.root)
+        done = collect.pull_worker(
+            store, self.registry, WORKER, collector_commit="abc", get=worker_get,
+            worker_allowed_origins=[WORKER], token=lambda: "h.p.s", now=self.clock,
+        )
+        self.assertEqual(done, [])
+        state = store.status()["worker"]
+        self.assertFalse(state["last_pull_ok"])
+        self.assertEqual(state["last_pull_error"], "worker: HTTP 503")
+        self.assertNotIn("resume_after", state)
+        self.assertIsNone(state["last_run_id"])
 
     def test_a_changed_body_or_url_is_an_error_not_data(self) -> None:
         rec = worker_run(self.registry, T0, answers((200, self.fng), (200, self.metrics)))
