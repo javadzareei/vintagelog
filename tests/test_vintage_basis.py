@@ -378,6 +378,21 @@ def test_malformed_stored_validation_change_names_the_row() -> None:
     assert "Invalid isoformat string" in message
 
 
+@pytest.mark.parametrize("basis", ["vintage", "assumed", "observed"])
+@pytest.mark.parametrize("vintage_time", [V1_TEXT, None])
+def test_malformed_stored_revises_names_the_row(basis: str, vintage_time: str | None) -> None:
+    row = {
+        **_row(vintage_time=vintage_time),
+        "revises": {"value": "9", "first_observed_time": "bogus"},
+    }
+    with pytest.raises(ValueError) as exc_info:
+        load.as_of([row], IMPORT_DT + timedelta(days=1), basis=basis)
+    message = str(exc_info.value)
+    assert "invalid revises.first_observed_time" in message
+    assert f"event_time {EVENT_Q3!r}" in message
+    assert f"first_observed_time {IMPORT_TIME!r}" in message
+
+
 def test_validation_change_follows_vintage_time_too() -> None:
     failed = {**_row(vintage_time=V1_TEXT, source_order=0), "validation": "fail", "issues": ["late"]}
     passed = {

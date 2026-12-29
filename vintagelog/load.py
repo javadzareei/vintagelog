@@ -153,15 +153,13 @@ def revision_history(
     return result
 
 
-def _parse_validation_change_predecessor_time(
-    row: dict[str, Any], validation_change: dict[str, Any]
-) -> datetime:
-    """Parse a stored validation predecessor time with context for its observation row."""
+def _predecessor_dt(row: dict[str, Any], field: str, key: str) -> datetime:
+    """Parse the stored predecessor time ``row[field][key]``, naming the row if it is unusable."""
     try:
-        return parse_utc(str(validation_change["previous_first_observed_time"]))
+        return parse_utc(str(row[field][key]))
     except ValueError as exc:
         raise ValueError(
-            "invalid validation_change.previous_first_observed_time in row for "
+            f"invalid {field}.{key} in row for "
             f"event_time {row.get('event_time')!r}, "
             f"first_observed_time {row.get('first_observed_time')!r}: {exc}"
         ) from exc
@@ -182,7 +180,7 @@ def _effective_chain_vintage(
         if last_row is None:
             stored_rev = row.get("revises")
             if isinstance(stored_rev, dict) and stored_rev.get("first_observed_time"):
-                rev_dt = parse_utc(str(stored_rev["first_observed_time"]))
+                rev_dt = _predecessor_dt(row, "revises", "first_observed_time")
                 row_dt = parse_utc(str(row["first_observed_time"]))
                 if rev_dt < row_dt:
                     is_rev = True
@@ -197,7 +195,7 @@ def _effective_chain_vintage(
             else:
                 val_change = row.get("validation_change")
                 if isinstance(val_change, dict) and val_change.get("previous_first_observed_time"):
-                    prev_dt = _parse_validation_change_predecessor_time(row, val_change)
+                    prev_dt = _predecessor_dt(row, "validation_change", "previous_first_observed_time")
                     row_dt = parse_utc(str(row["first_observed_time"]))
                     if prev_dt < row_dt:
                         is_rev = True
@@ -276,7 +274,7 @@ def _with_vintage_validation_change(
         first_receipt
         and isinstance(stored, dict)
         and stored.get("previous_first_observed_time")
-        and _parse_validation_change_predecessor_time(row, stored) <= cutoff
+        and _predecessor_dt(row, "validation_change", "previous_first_observed_time") <= cutoff
         and row.get("vintage_time") is None
     ):
         change = stored
@@ -327,7 +325,7 @@ def _effective_chain(
         if last_row is None:
             stored_rev = row.get("revises")
             if isinstance(stored_rev, dict) and stored_rev.get("first_observed_time"):
-                rev_dt = parse_utc(str(stored_rev["first_observed_time"]))
+                rev_dt = _predecessor_dt(row, "revises", "first_observed_time")
                 row_dt = parse_utc(str(row["first_observed_time"]))
                 if rev_dt < row_dt:
                     is_rev = True
@@ -338,7 +336,7 @@ def _effective_chain(
             else:
                 val_change = row.get("validation_change")
                 if isinstance(val_change, dict) and val_change.get("previous_first_observed_time"):
-                    prev_dt = _parse_validation_change_predecessor_time(row, val_change)
+                    prev_dt = _predecessor_dt(row, "validation_change", "previous_first_observed_time")
                     row_dt = parse_utc(str(row["first_observed_time"]))
                     if prev_dt < row_dt:
                         is_rev = True
