@@ -19,7 +19,9 @@ Predecessor links (``revises``), duplicate transitions, and original/revision cl
 computed in canonical receipt order (``first_observed_time``, ``run_id``, ``source_order``), so
 out-of-order ingestion never rewrites history and ``revises`` only exposes metadata knowable at
 the query instant ``t``. When ``basis="vintage"`` and an event includes rows with
-``vintage_time``, those rows are ordered by their knowledge time.
+``vintage_time``, those rows are ordered by their knowledge time, so the latest ``vintage_time``
+wins whatever the order of the import was. A ``revises`` built there leaves
+``first_observed_time`` as ``None`` when the predecessor was imported after ``t``.
 
 Rows that failed validation are excluded by default. Naive ``datetime`` objects are rejected to
 prevent accidental local-timezone look-ahead shifts.
@@ -224,16 +226,29 @@ def _effective_chain_vintage(
             )
         else:
             comp_rev = (
-                {
-                    "value": prev_row["value"],
-                    "first_observed_time": prev_row["first_observed_time"],
-                }
+                _vintage_predecessor(prev_row, cutoff)
                 if not same_value(row["value"], prev_row["value"])
                 else None
             )
         chain.append((row, known_dt, comp_rev))
         prev_row = row
     return chain
+
+
+def _vintage_predecessor(row: dict[str, Any], cutoff: datetime) -> dict[str, Any]:
+    """Describe ``row`` as a predecessor without a time that lies after ``cutoff``.
+
+    An imported row is received long after its release, so its ``first_observed_time`` can be later
+    than the query instant. It is ``None`` then, and ``vintage_time`` says when the value came out.
+    """
+    received = str(row["first_observed_time"])
+    predecessor: dict[str, Any] = {
+        "value": row["value"],
+        "first_observed_time": received if parse_utc(received) <= cutoff else None,
+    }
+    if row.get("vintage_time") is not None:
+        predecessor["vintage_time"] = row["vintage_time"]
+    return predecessor
 
 
 def _effective_chain(
@@ -313,7 +328,13 @@ def _vintage_time_dt(row: dict[str, Any]) -> datetime | None:
     raw = row.get("vintage_time")
     if raw is None:
         return None
-    return parse_utc(raw)
+    try:
+        return parse_utc(raw)
+    except ValueError as exc:
+        raise ValueError(
+            f"invalid vintage_time in the row for event_time {row.get('event_time')!r}: {exc}; "
+            "run 'vintagelog verify' to list every such row"
+        ) from None
 
 
 def _assumed_available_dt(row: dict[str, Any]) -> datetime:

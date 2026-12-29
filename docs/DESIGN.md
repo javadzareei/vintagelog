@@ -118,6 +118,8 @@ For any query instant `t` (UTC):
   - Uses optional `vintage_time` as `known_from(row)` for both original rows and revisions, so imported historical vintages become visible at the provider's release instant while `basis="observed"` stays strictly tied to receipt time.
   - Rows without `vintage_time` fall back to the `basis="assumed"` rules above, allowing mixed stores of imported history and live collection.
   - When an event contains any row with `vintage_time`, rows for that event are ordered by their knowledge time (breaking ties by canonical receipt order) before collapsing equivalent consecutive states and computing `revises`.
+  - The latest `vintage_time` wins, whatever the order of the import was: older vintages can be imported after newer ones, and `verify` accepts that.
+  - `revises` shows no time after `t`. The predecessor's `first_observed_time` is `null` when it was imported after `t`, and its `vintage_time`, if it has one, is given next to it. The row's own receipt times stay as they are, also when they are after `t`.
   - Clearly labelled as an estimate (`basis="vintage"`, `is_estimate=True` in `as_of()`, `vintage_as_of()`, `daily()`, and `vintagelog.pandas.as_of_join()` outputs).
 
 Given eligible rows (`known_from <= t`):

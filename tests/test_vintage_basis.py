@@ -8,6 +8,7 @@ import io
 import json
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
+from random import Random
 from typing import Any
 
 import pytest
@@ -24,6 +25,8 @@ EVENT_Q4 = "2026-10-01T00:00:00Z"
 V1 = datetime(2026, 10, 30, 23, 59, 59, tzinfo=UTC)
 V2 = datetime(2026, 11, 25, 23, 59, 59, tzinfo=UTC)
 V3 = datetime(2026, 12, 1, 10, 0, 0, tzinfo=UTC)
+V1_TEXT = "2026-10-30T23:59:59Z"
+V2_TEXT = "2026-11-25T23:59:59Z"
 
 
 def _row(
@@ -156,7 +159,7 @@ def test_imported_original_and_two_revisions_vintage_basis() -> None:
     at_v2 = load.as_of(rows, V2, basis="vintage")
     assert at_v2 is not None
     assert (at_v2["value"], at_v2["basis"], at_v2["is_estimate"]) == ("101.5", "vintage", True)
-    assert at_v2["revises"] == {"value": "100.0", "first_observed_time": IMPORT_TIME}
+    assert at_v2["revises"] == {"value": "100.0", "first_observed_time": None, "vintage_time": V1_TEXT}
 
     between_v2_v3 = load.as_of(rows, V3 - timedelta(microseconds=1), basis="vintage")
     assert between_v2_v3 is not None and between_v2_v3["value"] == "101.5"
@@ -164,7 +167,7 @@ def test_imported_original_and_two_revisions_vintage_basis() -> None:
     at_v3 = load.as_of(rows, V3, basis="vintage")
     assert at_v3 is not None
     assert (at_v3["value"], at_v3["basis"], at_v3["is_estimate"]) == ("102.0", "vintage", True)
-    assert at_v3["revises"] == {"value": "101.5", "first_observed_time": IMPORT_TIME}
+    assert at_v3["revises"] == {"value": "101.5", "first_observed_time": None, "vintage_time": V2_TEXT}
 
     after_import = load.vintage_as_of(rows, IMPORT_DT + timedelta(hours=1), basis="vintage")
     assert len(after_import) == 1
@@ -219,10 +222,77 @@ def test_out_of_order_imported_rows_follow_vintage_time() -> None:
     assert load.as_of(rows, V1, basis="vintage")["value"] == "100.0"  # type: ignore[index]
     at_v2 = load.as_of(rows, V2, basis="vintage")
     assert at_v2 is not None and at_v2["value"] == "101.5"
-    assert at_v2["revises"] == {"value": "100.0", "first_observed_time": IMPORT_TIME}
+    assert at_v2["revises"] == {"value": "100.0", "first_observed_time": None, "vintage_time": V1_TEXT}
     at_v3 = load.as_of(rows, V3, basis="vintage")
     assert at_v3 is not None and at_v3["value"] == "102.0"
-    assert at_v3["revises"] == {"value": "101.5", "first_observed_time": IMPORT_TIME}
+    assert at_v3["revises"] == {"value": "101.5", "first_observed_time": None, "vintage_time": V2_TEXT}
+
+
+def test_random_imports_show_the_latest_vintage_and_no_later_time_in_revises() -> None:
+    rng = Random(99)
+    origin = datetime(2026, 11, 1, tzinfo=UTC)
+    receipts = [origin + timedelta(days=d) for d in (10, 20, 40)]
+    for _ in range(150):
+        rows = []
+        for order in range(rng.randrange(1, 7)):
+            received = rng.choice(receipts)
+            released = received - timedelta(days=rng.randrange(0, 12))
+            rows.append(_row(
+                value=str(rng.randrange(3)),
+                first_observed_time=received.isoformat(),
+                vintage_time=released.isoformat(),
+                run_id=received.isoformat(),
+                source_order=order,
+            ))
+        for day in range(0, 45, 3):
+            t = origin + timedelta(days=day)
+            known = [r for r in rows if datetime.fromisoformat(r["vintage_time"]) <= t]
+            answer = load.as_of(rows, t, basis="vintage")
+            if not known:
+                assert answer is None
+                continue
+            # The release that came last wins; the receipt order decides between equal times.
+            newest = max(
+                known, key=lambda r: (r["vintage_time"], r["first_observed_time"], r["source_order"])
+            )
+            assert answer is not None and answer["value"] == newest["value"]
+            if answer["revises"] is not None:
+                assert answer["revises"]["value"] != answer["value"]
+                assert datetime.fromisoformat(answer["revises"]["vintage_time"]) <= t
+                received_text = answer["revises"]["first_observed_time"]
+                assert received_text is None or datetime.fromisoformat(received_text) <= t
+
+
+def test_older_vintage_imported_after_a_newer_one(tmp_path: Path) -> None:
+    # Receipt order is 100.0 and then 101.0, but 101.0 is the older release.
+    rows = [
+        _row(value="100.0", value_norm=100.0, vintage_time=V2_TEXT, source_order=0),
+        _row(value="101.0", value_norm=101.0, vintage_time=V1_TEXT, source_order=1),
+    ]
+    store = _write_store(tmp_path, rows)
+    assert store.verify_manifest() == []
+    assert load.as_of(rows, V1, basis="vintage")["value"] == "101.0"  # type: ignore[index]
+    at_v2 = load.as_of(rows, V2, basis="vintage")
+    assert at_v2 is not None and at_v2["value"] == "100.0"
+    assert at_v2["revises"] == {"value": "101.0", "first_observed_time": None, "vintage_time": V1_TEXT}
+
+
+@pytest.mark.parametrize("bad_value", [12345, "2026-11-01T00:00:00", ""])
+def test_query_names_the_row_with_an_unusable_vintage_time(tmp_path: Path, bad_value: Any) -> None:
+    rows = [_row(vintage_time=bad_value, include_vintage_key=True)]
+    message = r"invalid vintage_time in the row for event_time '2026-07-01.*verify"
+    with pytest.raises(ValueError, match=message):
+        load.as_of(rows, IMPORT_DT, basis="vintage")
+    # The other bases do not read the field.
+    assert load.as_of(rows, IMPORT_DT, basis="observed") is not None
+
+    store = _write_store(tmp_path, rows)
+    rc, _, err = _run_cli([
+        "asof", "--store", str(store.root), "--series", "alfred.gdp.GDP",
+        "--basis", "vintage", "--at", "2026-12-02T00:00:00Z",
+    ])
+    assert rc != 0
+    assert "invalid vintage_time" in err and "Traceback" not in err
 
 
 def test_mixed_series_imported_history_and_live_collection() -> None:
@@ -272,7 +342,9 @@ def test_mixed_same_event_imported_and_live_transitions() -> None:
     assert load.as_of(imp_then_live, live_rev_dt - timedelta(seconds=1), basis="vintage")["value"] == "10.0"  # type: ignore[index]
     at_live_rev = load.as_of(imp_then_live, live_rev_dt, basis="vintage")
     assert at_live_rev is not None and at_live_rev["value"] == "12.0"
-    assert at_live_rev["revises"] == {"value": "10.0", "first_observed_time": IMPORT_TIME}
+    assert at_live_rev["revises"] == {
+        "value": "10.0", "first_observed_time": IMPORT_TIME, "vintage_time": "2026-11-01T00:00:00Z",
+    }
 
     # 2) Live observation collected before a later historical import for the same event.
     early_live = "2026-11-20T09:00:00.000000Z"
@@ -298,7 +370,10 @@ def test_mixed_same_event_imported_and_live_transitions() -> None:
     assert at_imp is not None and at_imp["value"] == "9.0"
     at_live = load.as_of(live_then_imp, early_live_dt, basis="vintage")
     assert at_live is not None and at_live["value"] == "10.0"
-    assert at_live["revises"] == {"value": "9.0", "first_observed_time": IMPORT_TIME}
+    # The import came after this instant, so its receipt time is not shown yet.
+    assert at_live["revises"] == {
+        "value": "9.0", "first_observed_time": None, "vintage_time": "2026-11-01T00:00:00Z",
+    }
 
     # 3) Live same-value confirmation alongside an imported vintage keeps the earlier vintage_time.
     confirm_time = "2026-12-03T10:00:00.000000Z"
