@@ -338,6 +338,27 @@ def test_daily_matches_as_of_for_random_mixed_histories() -> None:
             assert shown["value_norm"] == (None if answer is None else answer["value_norm"])
 
 
+def test_precise_confirmation_beside_a_second_only_revision_beside_imported_rows() -> None:
+    # A receipt without fractions of a second counts from the next second. A precise receipt of the
+    # same value is known at its own time, as with basis "assumed".
+    rows = [
+        _row(value="1", value_norm=1.0, vintage_time=V1_TEXT),
+        _row(
+            value="2", value_norm=2.0, first_observed_time="2026-12-05T12:00:00Z",
+            run_id="20261205T120000Z", backfill=False,
+        ),
+        _row(
+            value="2", value_norm=2.0, first_observed_time="2026-12-05T12:00:00.500000Z",
+            run_id="20261205T120000Z-500000-00000001", backfill=False,
+        ),
+    ]
+    before = datetime(2026, 12, 5, 12, 0, 0, 499999, tzinfo=UTC)
+    after = datetime(2026, 12, 5, 12, 0, 0, 500000, tzinfo=UTC)
+    for basis in ("vintage", "assumed"):
+        assert load.as_of(rows, before, basis=basis)["value"] == "1"
+        assert load.as_of(rows, after, basis=basis)["value"] == "2"
+
+
 def test_malformed_stored_validation_change_names_the_row() -> None:
     row = {
         **_row(vintage_time=V1_TEXT),

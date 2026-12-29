@@ -175,7 +175,7 @@ def _effective_chain_vintage(
     ordered = sorted(event_rows, key=obs_order_key)
     entries: list[tuple[datetime, tuple[datetime, str, int], dict[str, Any], dict[str, Any] | None]] = []
     last_row: dict[str, Any] | None = None
-    transition_known_dt: datetime | None = None
+    transition_floor_dt: datetime | None = None
     is_rev = False
     for row in ordered:
         stored_comp_rev: dict[str, Any] | None = None
@@ -199,21 +199,22 @@ def _effective_chain_vintage(
                         is_rev = True
             v_dt = _vintage_time_dt(row)
             known_dt = v_dt if v_dt is not None else _known_from_dt(row, "vintage", is_revision=is_rev)
-            transition_known_dt = known_dt
+            transition_floor_dt = v_dt if v_dt is not None else _assumed_available_dt(row)
             entries.append((known_dt, obs_order_key(row), row, stored_comp_rev))
             last_row = row
         elif same_state(row, last_row):
             # A confirmation shows the value at its own receipt. It can end an imported release in
-            # between, but it never makes the transition known earlier than the first receipt did.
+            # between, but it never makes the transition known before its release or its assumed
+            # availability. The one-second guard of an older receipt does not hold it back.
             known_dt = _known_from_dt(row, "vintage", is_revision=True)
-            if row.get("vintage_time") is None and transition_known_dt is not None:
-                known_dt = max(known_dt, transition_known_dt)
+            if row.get("vintage_time") is None and transition_floor_dt is not None:
+                known_dt = max(known_dt, transition_floor_dt)
             entries.append((known_dt, obs_order_key(row), row, None))
         else:
             is_rev = True
             v_dt = _vintage_time_dt(row)
             known_dt = v_dt if v_dt is not None else _known_from_dt(row, "vintage", is_revision=True)
-            transition_known_dt = known_dt
+            transition_floor_dt = v_dt if v_dt is not None else _assumed_available_dt(row)
             entries.append((known_dt, obs_order_key(row), row, None))
             last_row = row
 
