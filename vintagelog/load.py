@@ -186,10 +186,14 @@ def _effective_chain_vintage(
                 row_dt = parse_utc(str(row["first_observed_time"]))
                 if rev_dt < row_dt:
                     is_rev = True
-                    stored_comp_rev = {
-                        "value": stored_rev.get("value"),
-                        "first_observed_time": stored_rev["first_observed_time"],
-                    }
+                    # The stored predecessor is not among the rows, for example because it failed
+                    # validation. An imported row may have come out before it, so its receipt order
+                    # says nothing here. A live row is known only after its own receipt.
+                    if row.get("vintage_time") is None:
+                        stored_comp_rev = {
+                            "value": stored_rev.get("value"),
+                            "first_observed_time": stored_rev["first_observed_time"],
+                        }
             else:
                 val_change = row.get("validation_change")
                 if isinstance(val_change, dict) and val_change.get("previous_first_observed_time"):
@@ -253,7 +257,8 @@ def _with_vintage_validation_change(
     """Return ``row`` with a ``validation_change`` that follows knowledge time, like ``revises``.
 
     The stored one names the predecessor in receipt order. It is kept only for the first receipt,
-    whose predecessor is not among the rows, and only if that one was received by ``cutoff``.
+    whose predecessor is not among the rows, and only if that one was received by ``cutoff``. An
+    imported row drops it, because it may have come out before that predecessor.
     """
     stored = row.get("validation_change")
     change: dict[str, Any] | None = None
@@ -272,6 +277,7 @@ def _with_vintage_validation_change(
         and isinstance(stored, dict)
         and stored.get("previous_first_observed_time")
         and _parse_validation_change_predecessor_time(row, stored) <= cutoff
+        and row.get("vintage_time") is None
     ):
         change = stored
     if change == stored:

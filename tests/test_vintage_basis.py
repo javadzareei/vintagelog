@@ -407,11 +407,43 @@ def test_validation_change_follows_vintage_time_too() -> None:
     # The stored rows are not changed by a query.
     assert passed["validation_change"]["previous_first_observed_time"] == IMPORT_TIME
 
-    # A single row whose predecessor is not loaded shows it only once it was received.
-    alone_before = load.as_of([passed], V2, basis="vintage")
-    assert alone_before is not None and "validation_change" not in alone_before
-    alone_after = load.as_of([passed], IMPORT_DT, basis="vintage")
-    assert alone_after is not None and alone_after["validation_change"] == passed["validation_change"]
+    # A single imported row whose predecessor is not loaded shows none: it may have come out first.
+    for instant in (V2, IMPORT_DT):
+        alone = load.as_of([passed], instant, basis="vintage")
+        assert alone is not None and "validation_change" not in alone
+
+
+def test_imported_row_does_not_revise_a_failed_row_that_came_out_later(tmp_path: Path) -> None:
+    # The failed row was imported first, but it is the newer release. It is filtered out by default.
+    failed = {
+        **_row(value="999", value_norm=999.0, vintage_time=V2_TEXT, source_order=0),
+        "validation": "fail", "issues": ["out of range"],
+    }
+    passed = {
+        **_row(
+            vintage_time=V1_TEXT, first_observed_time="2026-12-01T12:05:00.000000Z",
+            run_id="20261201T120500Z-000000-00000001",
+        ),
+        "revises": {"value": "999", "first_observed_time": IMPORT_TIME},
+    }
+    # A row collected live is known only after its own receipt, so its stored predecessor stands.
+    live = {
+        **_collected("7", "2026-12-05T12:00:00.500000Z"),
+        "revises": {"value": "999", "first_observed_time": IMPORT_TIME},
+    }
+    later_import = _row(
+        value="8", value_norm=8.0, vintage_time="2026-12-08T00:00:00Z",
+        first_observed_time="2026-12-09T00:00:00.500000Z", run_id="later",
+    )
+    store = _write_store(tmp_path, [failed, passed])
+    loaded = load.rows(store, passed["series"])
+    assert [row["value"] for row in loaded] == ["100.0"]
+    after = IMPORT_DT + timedelta(days=5)
+    shown = load.as_of(loaded, after, basis="vintage")
+    assert shown is not None and shown["value"] == "100.0" and shown["revises"] is None
+    alone = load.as_of([live, later_import], after, basis="vintage")
+    assert alone is not None and alone["value"] == "7"
+    assert alone["revises"] == live["revises"]
 
 
 @pytest.mark.parametrize("bad_value", [12345, "2026-11-01T00:00:00", ""])
