@@ -277,6 +277,42 @@ def test_older_vintage_imported_after_a_newer_one(tmp_path: Path) -> None:
     assert at_v2["revises"] == {"value": "101.0", "first_observed_time": None, "vintage_time": V1_TEXT}
 
 
+def test_validation_change_follows_vintage_time_too() -> None:
+    failed = {**_row(vintage_time=V1_TEXT, source_order=0), "validation": "fail", "issues": ["late"]}
+    passed = {
+        **_row(vintage_time=V2_TEXT, source_order=1),
+        "validation_change": {
+            "previous_validation": "fail", "previous_issues": ["late"],
+            "previous_first_observed_time": IMPORT_TIME,
+        },
+    }
+    change = {"previous_validation": "fail", "previous_issues": ["late"], "previous_vintage_time": V1_TEXT}
+    at_v2 = load.as_of([failed, passed], V2, basis="vintage")
+    assert at_v2 is not None and at_v2["revises"] is None
+    assert at_v2["validation_change"] == {**change, "previous_first_observed_time": None}
+    after_import = load.as_of([failed, passed], IMPORT_DT, basis="vintage")
+    assert after_import is not None
+    assert after_import["validation_change"] == {**change, "previous_first_observed_time": IMPORT_TIME}
+
+    # Imported in the other order: the passed row is the older release and follows nothing.
+    newer = {**failed, "vintage_time": V2_TEXT}
+    older = {**passed, "vintage_time": V1_TEXT}
+    at_v1 = load.as_of([newer, older], IMPORT_DT - timedelta(days=20), basis="vintage")
+    assert at_v1 is not None and at_v1["validation"] == "ok"
+    assert "validation_change" not in at_v1
+    last = load.as_of([newer, older], IMPORT_DT, basis="vintage")
+    assert last is not None and last["validation"] == "fail"
+    assert last["validation_change"]["previous_validation"] == "ok"
+    # The stored rows are not changed by a query.
+    assert passed["validation_change"]["previous_first_observed_time"] == IMPORT_TIME
+
+    # A single row whose predecessor is not loaded shows it only once it was received.
+    alone_before = load.as_of([passed], V2, basis="vintage")
+    assert alone_before is not None and "validation_change" not in alone_before
+    alone_after = load.as_of([passed], IMPORT_DT, basis="vintage")
+    assert alone_after is not None and alone_after["validation_change"] == passed["validation_change"]
+
+
 @pytest.mark.parametrize("bad_value", [12345, "2026-11-01T00:00:00", ""])
 def test_query_names_the_row_with_an_unusable_vintage_time(tmp_path: Path, bad_value: Any) -> None:
     rows = [_row(vintage_time=bad_value, include_vintage_key=True)]

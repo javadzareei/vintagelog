@@ -230,9 +230,45 @@ def _effective_chain_vintage(
                 if not same_value(row["value"], prev_row["value"])
                 else None
             )
-        chain.append((row, known_dt, comp_rev))
+        shown = _with_vintage_validation_change(row, prev_row, cutoff, row is ordered[0])
+        chain.append((shown, known_dt, comp_rev))
         prev_row = row
     return chain
+
+
+def _with_vintage_validation_change(
+    row: dict[str, Any], prev_row: dict[str, Any] | None, cutoff: datetime, first_receipt: bool
+) -> dict[str, Any]:
+    """Return ``row`` with a ``validation_change`` that follows knowledge time, like ``revises``.
+
+    The stored one names the predecessor in receipt order. It is kept only for the first receipt,
+    whose predecessor is not among the rows, and only if that one was received by ``cutoff``.
+    """
+    stored = row.get("validation_change")
+    change: dict[str, Any] | None = None
+    if prev_row is not None:
+        if same_value(row["value"], prev_row["value"]):
+            predecessor = _vintage_predecessor(prev_row, cutoff)
+            change = {
+                "previous_validation": prev_row.get("validation"),
+                "previous_issues": list(prev_row.get("issues") or []),
+                "previous_first_observed_time": predecessor["first_observed_time"],
+            }
+            if "vintage_time" in predecessor:
+                change["previous_vintage_time"] = predecessor["vintage_time"]
+    elif (
+        first_receipt
+        and isinstance(stored, dict)
+        and stored.get("previous_first_observed_time")
+        and parse_utc(str(stored["previous_first_observed_time"])) <= cutoff
+    ):
+        change = stored
+    if change == stored:
+        return row
+    result = {key: value for key, value in row.items() if key != "validation_change"}
+    if change is not None:
+        result["validation_change"] = change
+    return result
 
 
 def _vintage_predecessor(row: dict[str, Any], cutoff: datetime) -> dict[str, Any]:
