@@ -38,7 +38,7 @@ def test_join_matches_as_of_with_late_revisions_and_unsorted_decisions(basis):
             assert pd.isna(value)
         else:
             assert value == expected["value_norm"]
-    assert result["is_estimate"].eq(basis == "assumed").all()
+    assert result["is_estimate"].eq(basis != "observed").all()
     assert list(frame.columns) == ["date"]
 
 

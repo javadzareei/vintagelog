@@ -50,5 +50,5 @@ def as_of_join(
         result["value_norm"] = joined.set_axis(left.index, axis="index").sort_index()["value_norm"].array
     else:
         result["value_norm"] = float("nan")
-    result["is_estimate"] = basis == "assumed"
+    result["is_estimate"] = basis != "observed"
     return result
