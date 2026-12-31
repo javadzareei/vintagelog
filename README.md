@@ -9,7 +9,7 @@
 
 ![Terminal recording: vintagelog verifies the example store, then returns 42 as known on November 5 and 45 a day later, with the earlier 42 kept under revises](https://raw.githubusercontent.com/javadzareei/vintagelog/main/docs/demo/quickstart.gif)
 
-<sub>A real run of the offline quick start on the repository's synthetic example data. To redraw it after a change, run `vhs docs/demo/quickstart.tape` from the repository root ([VHS](https://github.com/charmbracelet/vhs)).</sub>
+<sub>A real run of the offline quick start, on made-up data.</sub>
 
 Economic series, sentiment indices and API data get published late, revised and backfilled. A "latest value" table hides all of that, so a backtest quietly uses information from the future. `vintagelog` keeps every observation in an append-only log in a plain Git repository (no database, no server, no stored secret) and answers "what did the data say at this moment?":
 
