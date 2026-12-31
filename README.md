@@ -338,6 +338,31 @@ print(load.as_of(rows, datetime.now(UTC), basis="observed"))
 - **U.S. Treasury Fiscal Data** is the only source in the default scheduled workflow. Treasury makes the data available for copying, adaptation, and redistribution. Keep the attribution in the example. Live polls in `examples/vintagelog.toml` use a bounded 100-row first page (`max_pages = 1`, capturing ~5 recent complete months and emitting `coverage_truncated` warnings while static TOML avoids hardcoded date filters; pass `--backfill` for multi-page history). [Treasury API documentation](https://fiscaldata.treasury.gov/api-documentation/)
 - Every `vintagelog asof` JSON output includes `"attribution"`, `"basis"`, and `"is_estimate"`, every `vintagelog asof` daily CSV export uses uniform LF (`\n`) line endings and begins with `# attribution:` comment line(s) (skip `#` comment lines in downstream readers, e.g. `pandas.read_csv(..., comment="#")` or filtering lines starting with `#` before `csv.DictReader`), and `vintagelog check` reports carry per-series attribution metadata.
 
+## Historical vintages (import past data from a CSV)
+
+A store that starts today can only answer questions about tomorrow. The
+`vintagelog import vintages` command brings a CSV file of **past** publications
+into the store, so point-in-time questions work from the first day. One CSV row
+is one published value: the period it describes, the day it came out, and the
+number. A publication day without a time counts as the end of that day in
+`--release-tz` (default UTC), unless `--release-time HH:MM` narrows it — ending
+the day late never shows a value too early. Imported rows are estimates under
+the `vintage` query basis; `observed` is never backdated.
+
+```console
+$ vintagelog import vintages gdp.csv --store data --source gdp-history --series GDP \
+      --period-column period --vintage-column published --value-column value \
+      --terms-url https://example.org/terms --attribution "Example Statistics Office"
+imported 1,204 rows for GDP (vintages 2009-01-30 to 2026-11-26), 0 were already there
+
+$ vintagelog asof --store data --series gdp-history.GDP --basis vintage --at 2010-02-20T12:00:00Z
+```
+
+The last command answers: **what did we know about GDP on 20 February 2010?** —
+the value as published before the 20th, never a later revision. Importing the
+same file again adds nothing; a newer file adds only what is new; and the
+import is one transaction, so an interrupted run leaves the store unchanged.
+
 ## Operational rules and guarantees
 
 - **Manual Worker backfill**. Add `--worker-after 20261105T100000Z-000000-abcdef12` to
