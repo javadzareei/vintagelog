@@ -728,8 +728,9 @@ class Store:
     ) -> None:
         journal_path = txn_dir / _TXN_JOURNAL
         try:
-            self._restore_journal_entries(txn_dir, entries)
+            # First, because a temporary file left in a new folder would keep that folder from being removed.
             self._cleanup_txn_tmp_files()
+            self._restore_journal_entries(txn_dir, entries)
             manifest = self.root / "manifest.json"
             if pre_manifest_sha is not None:
                 if not manifest.is_file() or sha256_file(manifest) != pre_manifest_sha:
@@ -1180,7 +1181,6 @@ class Store:
         p = self.root / rel
         if _has_symlink_component(self.root, rel):
             raise StoreIntegrityError(f"symlink not allowed for raw archive {rel}")
-        _mkdirs_durable(p.parent)
         if p.exists():
             try:
                 matched = _gzip_matches_bytes(p, body)
@@ -1192,7 +1192,8 @@ class Store:
                 )
             return rel, digest
 
-        self._record_for_txn(rel)
+        self._record_for_txn(rel)  # before its folder is made, so that a rollback removes the folder too
+        _mkdirs_durable(p.parent)
         gz_bytes = _deterministic_gzip(body)
         tmp = p.parent / f".{p.name}.{secrets.token_hex(4)}.tmp"
 

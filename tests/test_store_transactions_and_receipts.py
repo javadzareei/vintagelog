@@ -234,27 +234,40 @@ def test_rollback_when_the_folder_of_a_new_file_was_never_made(
     assert (root / "obs/new_source/2026-11.jsonl").is_file()
 
 
-def test_writer_killed_before_the_folder_of_a_new_file_is_made(seeded_store: Path) -> None:
+@pytest.mark.parametrize("folder", ["raw/new_source/2026-11", "obs/new_source"])
+@pytest.mark.parametrize("stage", ["before-folder", "after-folder", "temporary-file"])
+def test_writer_killed_around_the_folder_of_a_new_file(
+    seeded_store: Path, folder: str, stage: str
+) -> None:
     before = _tree(seeded_store)
     script = """
 import os, sys
 from pathlib import Path
 from vintagelog import store as store_module
 
-root, original = Path(sys.argv[1]), store_module._mkdirs_durable
-def mkdirs(path):
-    if path == root / "obs/new_source":
-        os._exit(9)
-    original(path)
+root, folder, stage = Path(sys.argv[1]), Path(sys.argv[1]) / sys.argv[2], sys.argv[3]
+original_mkdirs, original_write = store_module._mkdirs_durable, store_module._write_file_durable
 
-store_module._mkdirs_durable = mkdirs
+def mkdirs(path):
+    if path == folder and stage == "before-folder":
+        os._exit(9)
+    original_mkdirs(path)
+    if path == folder and stage == "after-folder":
+        os._exit(9)
+
+def write(path, data):
+    original_write(path, data)
+    if path.parent == folder and stage == "temporary-file":
+        os._exit(9)
+
+store_module._mkdirs_durable, store_module._write_file_durable = mkdirs, write
 store = store_module.Store(root)
 with store.transaction():
     store.write_raw("new_source", "20261107120000000", b"{}", backfill=False)
     store.commit_source_obs("new_source", "2026-11", [{"series": "new_source.a"}], [])
 """
-    killed = subprocess.run([sys.executable, "-c", script, str(seeded_store)], check=False, timeout=30)
-    assert killed.returncode == 9
+    command = [sys.executable, "-c", script, str(seeded_store), folder, stage]
+    assert subprocess.run(command, check=False, timeout=30).returncode == 9
     assert (seeded_store / ".vintagelog-txn/journal.json").exists()
 
     assert Store(seeded_store).recover_if_needed() is True
@@ -269,8 +282,9 @@ def test_rollback_goes_on_after_it_was_interrupted_itself(
     before = _tree(seeded_store)
     store = Store(seeded_store)
     with monkeypatch.context() as patch:
-        patch.setattr(store, "_cleanup_txn_tmp_files", Mock(side_effect=OSError("injected failure")))
-        with pytest.raises(StoreIntegrityError, match="rollback failed"), store.transaction():
+        # The last step of a rollback; everything before it is done then.
+        patch.setattr(store, "_remove_tree_durable", Mock(side_effect=OSError("injected failure")))
+        with pytest.raises(OSError, match="injected failure"), store.transaction():
             _write_new_source(store)
             raise AbortCollection
     assert not (seeded_store / "raw/new_source").exists()
