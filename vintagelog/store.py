@@ -637,6 +637,8 @@ class Store:
                 if cur.resolve() == root_resolved:
                     break
                 cur.rmdir()
+            except FileNotFoundError:
+                pass  # never created, or removed by an earlier attempt; its parent may be empty too
             except OSError:
                 break
             cur = cur.parent
@@ -663,7 +665,9 @@ class Store:
                 raise StoreIntegrityError(f"invalid transaction journal entry for {rel!r}")
             target = self.root / rel
             if not info["existed"]:
-                with suppress(NotADirectoryError):
+                # The journal names a file before its folder is made, so the folder can be missing
+                # when the write stopped in between, or when an earlier attempt already removed it.
+                with suppress(FileNotFoundError, NotADirectoryError):
                     self._unlink_durable(target)
                 self._prune_empty_parents(target)
                 continue
