@@ -1,0 +1,1089 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="What did the data say at this moment? An append-only log of data vintages for honest backtests">
+      
+      
+      
+        <link rel="canonical" href="https://javadzareei.github.io/vintagelog/upgrades/historical-vintage-import/">
+      
+      
+      
+      
+        <link rel="prev" href="../../ROADMAP/">
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="zensical-0.1.8">
+    
+    
+      
+        <title>Historical vintage import - vintagelog</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.537d608f.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce((e,t)=>(e<<5)-e+t.charCodeAt(0),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="vintagelog" class="md-header__button md-logo" aria-label="vintagelog" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            vintagelog
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Historical vintage import
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/javadzareei/vintagelog" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    javadzareei/vintagelog
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="vintagelog" class="md-nav__button md-logo" aria-label="vintagelog" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    vintagelog
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/javadzareei/vintagelog" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    javadzareei/vintagelog
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../DESIGN/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design and architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../DEPLOYMENT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Deployment
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ROADMAP/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Plans
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Plans
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Historical vintage import
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Historical vintage import
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#why" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Why
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-users-get" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What users get
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#non-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Non-goals
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#terms-first" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Terms first
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-design-question-how-imported-rows-become-known" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The design question: how imported rows become "known"
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-by-step-after-the-terms-section-and-the-design-are-approved" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Step-by-step (after the terms section and the design are approved)
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step-by-step (after the terms section and the design are approved)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#step-1-the-vintage-basis-in-queries" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Step 1: the <code>vintage</code> basis in queries
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-2-storing-imported-rows" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Step 2: storing imported rows
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-3-the-alfred-importer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Step 3: the ALFRED importer
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-4-docs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Step 4: docs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-to-split-the-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How to split the work
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#done-when" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Done when
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#risks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Risks
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#why" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Why
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-users-get" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What users get
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#non-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Non-goals
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#terms-first" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Terms first
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-design-question-how-imported-rows-become-known" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The design question: how imported rows become "known"
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#step-by-step-after-the-terms-section-and-the-design-are-approved" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Step-by-step (after the terms section and the design are approved)
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step-by-step (after the terms section and the design are approved)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#step-1-the-vintage-basis-in-queries" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Step 1: the <code>vintage</code> basis in queries
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-2-storing-imported-rows" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Step 2: storing imported rows
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-3-the-alfred-importer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Step 3: the ALFRED importer
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-4-docs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Step 4: docs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-to-split-the-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How to split the work
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#done-when" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Done when
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#risks" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Risks
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+    <a href="https://github.com/javadzareei/vintagelog/edit/main/docs/upgrades/historical-vintage-import.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <span aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-file-pen" viewBox="0 0 24 24"><path d="M12.659 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v9.34"/><path d="M14 2v5a1 1 0 0 0 1 1h5M10.378 12.622a1 1 0 0 1 3 3.003L8.36 20.637a2 2 0 0 1-.854.506l-2.867.837a.5.5 0 0 1-.62-.62l.836-2.869a2 2 0 0 1 .506-.853z"/></svg>
+      </span>
+      <span class="md-visually-hidden">Edit this page</span>
+    </a>
+  
+  
+
+
+<h1 id="upgrade-plan-import-historical-vintages-alfred-first">Upgrade plan: import historical vintages (ALFRED first)<a class="headerlink" href="#upgrade-plan-import-historical-vintages-alfred-first" title="Permanent link">&para;</a></h1>
+<p>Status: proposed, design discussion first, then help wanted. Related: issue #26 (source templates for
+FRED/ALFRED, BLS and ECB) and pull request #63 (ECB template). Those are about collecting from now on; this plan
+is about importing the past.</p>
+<p><strong>Before any code is merged, someone must read FRED's API terms of use and record whether this use is allowed,
+what attribution is required, and which series are excluded.</strong> This plan does not assume the answer. See
+"Terms first" below.</p>
+<h2 id="why">Why<a class="headerlink" href="#why" title="Permanent link">&para;</a></h2>
+<p>A point-in-time log is only useful once it has history, and vintagelog's log starts empty: a store created
+today can answer "what was known on 5 November" only for dates after today. For a backtest over the last ten
+years, users would have to wait ten years.</p>
+<p>Some providers already keep their own vintage history. ALFRED (ArchivaL FRED, from the Federal Reserve Bank of
+St. Louis) stores past vintages of many US economic series: for each value, the period it describes and the
+real-time period during which that value was the published one. Importing that history gives a new store years
+of point-in-time data on day one.</p>
+<h2 id="what-users-get">What users get<a class="headerlink" href="#what-users-get" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="gp">$ </span><span class="nb">export</span><span class="w"> </span><span class="nv">FRED_API_KEY</span><span class="o">=</span>...<span class="w">        </span><span class="c1"># the user's own key, never written to the store</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="gp">$ </span>vintagelog<span class="w"> </span>import<span class="w"> </span>alfred<span class="w"> </span>--store<span class="w"> </span>data<span class="w"> </span>--source<span class="w"> </span>alfred.gdp<span class="w"> </span>--series<span class="w"> </span>GDP<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">      </span>--terms-url<span class="w"> </span>&lt;FRED<span class="w"> </span>terms<span class="w"> </span>URL&gt;<span class="w"> </span>--attribution<span class="w"> </span><span class="s2">"&lt;required FRED attribution&gt;"</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="go">imported 1,204 vintage rows for GDP (vintages 1991-12-04 to 2026-11-26)</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="gp">$ </span>vintagelog<span class="w"> </span>asof<span class="w"> </span>--store<span class="w"> </span>data<span class="w"> </span>--series<span class="w"> </span>alfred.gdp.GDP<span class="w"> </span>--at<span class="w"> </span><span class="m">2009</span>-01-15T12:00:00Z<span class="w"> </span>--basis<span class="w"> </span>vintage
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="gp"># </span>-&gt;<span class="w"> </span>the<span class="w"> </span>GDP<span class="w"> </span>value<span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="m">2008</span>-Q3<span class="w"> </span>as<span class="w"> </span>published<span class="w"> </span>before<span class="w"> </span>the<span class="w"> </span>January<span class="w"> </span><span class="m">2009</span><span class="w"> </span>revision
+</code></pre></div>
+<h2 id="non-goals">Non-goals<a class="headerlink" href="#non-goals" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Not a general FRED client. Only what is needed to import vintages into a store.</li>
+<li>No change to what <code>basis="observed"</code> means. Imported rows are never treated as observed in the past.</li>
+<li>No bypassing of terms, rate limits or access controls. HTTP 403 and 451 stay terminal, as everywhere else in
+    vintagelog.</li>
+</ul>
+<h2 id="terms-first">Terms first<a class="headerlink" href="#terms-first" title="Permanent link">&para;</a></h2>
+<p>vintagelog's rule is that every source declares <code>terms_url</code> and <code>attribution</code>
+(<code>vintagelog/sources.py</code>, <code>Source</code>). For this importer that is not enough on its own, because:</p>
+<ul>
+<li>FRED's API needs a per-user key and has its own terms of use, which may limit storing or redistributing data.</li>
+<li>Some FRED series belong to third parties and carry their own copyright notices; those may need permission
+    before they can be stored or shared, even if FRED serves them.</li>
+</ul>
+<p>So the first pull request for this work is documentation only: a section in this file that links FRED's
+current terms, quotes the relevant points in the author's own words, says whether a user's private store and a
+public Git store are each allowed, and lists how the importer will skip or warn on series with third-party
+notices. The maintainer approves that section before any importer code is merged.</p>
+<h2 id="the-design-question-how-imported-rows-become-known">The design question: how imported rows become "known"<a class="headerlink" href="#the-design-question-how-imported-rows-become-known" title="Permanent link">&para;</a></h2>
+<p>Read <code>docs/DESIGN.md</code> sections 2 and 3 first. Today:</p>
+<ul>
+<li><code>available_time</code> always equals <code>first_observed_time</code>, the moment this collector saw the value. It is never
+    backdated.</li>
+<li><code>basis="assumed"</code> can date an original row earlier (from <code>assumed_available_time</code>), but it gates every
+    revision by its own <code>first_observed_time</code>. That rule is right for collected data and wrong for imported
+    vintages: every imported revision would have the import time as its first observation, so the past
+    revisions ALFRED knows about would all appear to happen on the day of the import.</li>
+</ul>
+<p>Proposed solution, for discussion on the tracking issue:</p>
+<ol>
+<li>Imported rows keep honest receipt times: <code>first_observed_time</code> and <code>available_time</code> are the import time.
+    <code>basis="observed"</code> therefore never sees them before the import, which keeps the existing guarantee intact.</li>
+<li>Each imported row stores the provider's real-time start in a new field, <code>vintage_time</code> (UTC instant), and
+    <code>backfill_provenance = "provider_vintage"</code>.</li>
+<li>A new query basis, <code>basis="vintage"</code>, uses <code>vintage_time</code> as <code>known_from</code> for originals <strong>and</strong> revisions,
+    and is labelled as an estimate (<code>is_estimate=True</code>), like <code>assumed</code>. Rows without <code>vintage_time</code> fall back to
+    the <code>assumed</code> rules, so mixed stores (imported history plus live collection) answer sensibly.</li>
+<li>Because ALFRED gives vintage <strong>dates</strong>, not times, <code>vintage_time</code> is the end of that date in the source's
+    declared release time zone unless the source declares a release time (for example <code>08:30</code> in
+    <code>America/New_York</code>). Ending the day late errs on the side of not seeing a value too early.</li>
+</ol>
+<p>Alternatives to weigh: reuse <code>assumed_available_time</code> and relax the revision rule only for
+<code>provider_vintage</code> rows (smaller change, but it blurs what <code>assumed</code> means); or keep imported vintages in a
+separate store and join at query time (no schema change, but harder to use).</p>
+<p>The chosen design needs a schema note: either a new optional field in schema 3, or schema 4 with readers still
+accepting 1 to 3. The maintainer decides; the plan below assumes a new optional field.</p>
+<h2 id="step-by-step-after-the-terms-section-and-the-design-are-approved">Step-by-step (after the terms section and the design are approved)<a class="headerlink" href="#step-by-step-after-the-terms-section-and-the-design-are-approved" title="Permanent link">&para;</a></h2>
+<h3 id="step-1-the-vintage-basis-in-queries">Step 1: the <code>vintage</code> basis in queries<a class="headerlink" href="#step-1-the-vintage-basis-in-queries" title="Permanent link">&para;</a></h3>
+<ol>
+<li>In <code>vintagelog/load.py</code>, add <code>"vintage"</code> to <code>BASES</code> and extend the <code>known_from</code> logic (<code>_known_from_dt</code> and
+    the code around <code>basis == "assumed"</code>) so that rows with <code>vintage_time</code> use it for originals and revisions
+    alike, and rows without it follow the <code>assumed</code> rules.</li>
+<li>Set <code>basis</code> and <code>is_estimate=True</code> in the outputs of <code>as_of()</code>, <code>vintage_as_of()</code> and <code>daily()</code>.</li>
+<li>Accept <code>--basis vintage</code> in the CLI commands that take <code>--basis</code> (<code>vintagelog/cli.py</code>).</li>
+<li>Tests in <code>tests/</code> with hand-written rows: an original and two revisions with increasing <code>vintage_time</code>,
+    queried before, between and after each vintage; the same rows under <code>observed</code> (nothing before import
+    time) and <code>assumed</code>; a mixed series where live rows follow imported ones.</li>
+</ol>
+<h3 id="step-2-storing-imported-rows">Step 2: storing imported rows<a class="headerlink" href="#step-2-storing-imported-rows" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Add <code>vintage_time</code> to the observation schema and to the manifest/verify checks (<code>vintagelog/store.py</code>,
+    <code>docs/DESIGN.md</code> table in section 2). It must be a UTC instant no later than <code>first_observed_time</code>.</li>
+<li>Add a write path for imported batches that goes through <code>Store.transaction()</code> and the existing commit
+    functions, so imports get the same locking, journal, crash recovery and manifest update as collection.</li>
+<li>Keep the raw provider response: archive each API response body under <code>raw/&lt;source&gt;/...</code> exactly as
+    collection does, and point each row's <code>raw</code> field at it.</li>
+<li>Re-running the same import must be a no-op (same rows, same keys). Importing a newer set of vintages adds
+    only the new ones.</li>
+</ol>
+<h3 id="step-3-the-alfred-importer">Step 3: the ALFRED importer<a class="headerlink" href="#step-3-the-alfred-importer" title="Permanent link">&para;</a></h3>
+<ol>
+<li>New module <code>vintagelog/importers/alfred.py</code>, standard library only (<code>urllib.request</code>, <code>json</code>).</li>
+<li>Read the key from <code>FRED_API_KEY</code> only. Never log it, never write it to the store, never put it in an error
+    message (the request URL contains it, so scrub URLs before storing <code>endpoint</code>).</li>
+<li>Use the FRED API's series observations endpoint with the real-time range set to cover all vintages and the
+    output type that returns one row per (date, real-time period). Paginate with the documented limit and
+    offset. Respect <code>Retry-After</code> on 429 and back off on 5xx, reusing <code>vintagelog/http.py</code>.</li>
+<li>Map each row: <code>event_time</code> from the observation date (the provider's period start, at <code>00:00:00Z</code>, as the
+    <code>date</code> format does today), <code>reference_period</code> from the series frequency, <code>value</code> as returned (ALFRED uses
+    <code>"."</code> for missing; store it and mark <code>validation = "fail"</code> with <code>missing_or_not_numeric</code>, as the collector
+    does), <code>vintage_time</code> from the real-time start as described above.</li>
+<li>Before importing, fetch the series metadata and stop with a clear message if its notes show a third-party
+    copyright, unless the user passes an explicit flag that is documented as "I have permission".</li>
+<li>CLI: <code>vintagelog import alfred --store DIR --source ID --series SERIES [--series ...] --terms-url URL
+    --attribution TEXT [--release-time HH:MM --release-tz ZONE]</code>.</li>
+<li>Tests use recorded synthetic responses (made up, not copied from FRED) in <code>tests/fixtures/</code>, a fake HTTP
+    layer, and cover: pagination, missing values, a 429 then success, a 403 that stops the import, a re-run that
+    adds nothing, and the third-party-notice stop.</li>
+</ol>
+<h3 id="step-4-docs">Step 4: docs<a class="headerlink" href="#step-4-docs" title="Permanent link">&para;</a></h3>
+<ol>
+<li>A <strong>Historical vintages</strong> section in the README with the example above and a plain explanation of the three
+    bases.</li>
+<li><code>docs/DESIGN.md</code>: the new field, the new basis, the import write path.</li>
+<li>An example config in <code>examples/</code> that a user copies and fills in with their own key and the attribution
+    text required by the terms.</li>
+</ol>
+<h2 id="how-to-split-the-work">How to split the work<a class="headerlink" href="#how-to-split-the-work" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Depends on</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Terms section in this file</td>
+<td>nothing</td>
+<td>small, but needed first</td>
+</tr>
+<tr>
+<td>Design agreement on the tracking issue</td>
+<td>nothing</td>
+<td>discussion</td>
+</tr>
+<tr>
+<td>Step 1, <code>vintage</code> basis</td>
+<td>design</td>
+<td>medium</td>
+</tr>
+<tr>
+<td>Step 2, storing imported rows</td>
+<td>design</td>
+<td>medium</td>
+</tr>
+<tr>
+<td>Step 3, ALFRED importer</td>
+<td>steps 1, 2 and the terms section</td>
+<td>medium</td>
+</tr>
+<tr>
+<td>Step 4, docs</td>
+<td>step 3</td>
+<td>small</td>
+</tr>
+</tbody>
+</table>
+<p>Please comment on the tracking issue before starting a part.</p>
+<h2 id="done-when">Done when<a class="headerlink" href="#done-when" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The terms section is written and approved, and the importer enforces what it says.</li>
+<li>A user with their own FRED key can import a series' full vintage history into a store, query it with
+    <code>basis="vintage"</code>, and see that <code>basis="observed"</code> is unchanged.</li>
+<li>Imports are atomic, idempotent and verified by <code>vintagelog verify</code>.</li>
+<li>Tests are offline and synthetic; the runtime stays standard library only.</li>
+</ul>
+<h2 id="risks">Risks<a class="headerlink" href="#risks" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Terms.</strong> The biggest risk. Handled by the terms-first step and by refusing series with third-party notices.</li>
+<li><strong>False precision.</strong> Vintage dates have no time of day. Handled by the conservative end-of-day default and by
+    labelling <code>vintage</code> results as estimates.</li>
+<li><strong>Schema change.</strong> Older vintagelog versions must not misread new rows. Handled by the maintainer's schema
+    decision and by tests that read stores written before and after the change.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      MIT License
+    </div>
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.action.edit","content.code.copy","navigation.sections","navigation.top","search.highlight"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.3509a7a6.min.js"></script>
+      
+      
+    
+  </body>
+</html>
