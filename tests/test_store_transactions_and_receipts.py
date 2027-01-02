@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import shutil
@@ -191,6 +192,105 @@ def test_partial_rollback_keeps_all_backups_and_next_writer_recovers(
         assert status.read_bytes() == previous_status
     assert not journal.exists()
     assert store.verify_manifest() == []
+
+
+def _tree(root: Path) -> dict[str, bytes | None]:
+    """Map every path below ``root`` to its bytes, or to None for a folder; locks are left out."""
+    return {
+        path.relative_to(root).as_posix(): path.read_bytes() if path.is_file() else None
+        for path in root.rglob("*")
+        if path.name != ".vintagelog.lock"
+    }
+
+
+def _write_new_source(store: Store) -> None:
+    """Write the first data of a source: raw/new_source exists then, obs/new_source not yet."""
+    with store.transaction():
+        store.write_raw("new_source", "20261107120000000", b"{}", backfill=False)
+        store.commit_source_obs("new_source", "2026-11", [{"series": "new_source.a"}], [])
+
+
+@pytest.mark.parametrize("has_data", [True, False], ids=["store-with-data", "empty-store"])
+def test_rollback_when_the_folder_of_a_new_file_was_never_made(
+    seeded_store: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, has_data: bool
+) -> None:
+    root = seeded_store if has_data else tmp_path / "empty"
+    root.mkdir(exist_ok=True)
+    before = _tree(root)
+    original_mkdirs = store_module._mkdirs_durable
+
+    def mkdirs(path: Path) -> None:
+        if path == root / "obs/new_source":
+            raise OSError(errno.ENOSPC, "No space left on device")
+        original_mkdirs(path)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(store_module, "_mkdirs_durable", mkdirs)
+        with pytest.raises(OSError, match="No space left on device"):
+            _write_new_source(Store(root))
+
+    assert _tree(root) == before
+    _write_new_source(Store(root))
+    assert (root / "obs/new_source/2026-11.jsonl").is_file()
+
+
+@pytest.mark.parametrize("folder", ["raw/new_source/2026-11", "obs/new_source"])
+@pytest.mark.parametrize("stage", ["before-folder", "after-folder", "temporary-file"])
+def test_writer_killed_around_the_folder_of_a_new_file(
+    seeded_store: Path, folder: str, stage: str
+) -> None:
+    before = _tree(seeded_store)
+    script = """
+import os, sys
+from pathlib import Path
+from vintagelog import store as store_module
+
+root, folder, stage = Path(sys.argv[1]), Path(sys.argv[1]) / sys.argv[2], sys.argv[3]
+original_mkdirs, original_write = store_module._mkdirs_durable, store_module._write_file_durable
+
+def mkdirs(path):
+    if path == folder and stage == "before-folder":
+        os._exit(9)
+    original_mkdirs(path)
+    if path == folder and stage == "after-folder":
+        os._exit(9)
+
+def write(path, data):
+    original_write(path, data)
+    if path.parent == folder and stage == "temporary-file":
+        os._exit(9)
+
+store_module._mkdirs_durable, store_module._write_file_durable = mkdirs, write
+store = store_module.Store(root)
+with store.transaction():
+    store.write_raw("new_source", "20261107120000000", b"{}", backfill=False)
+    store.commit_source_obs("new_source", "2026-11", [{"series": "new_source.a"}], [])
+"""
+    command = [sys.executable, "-c", script, str(seeded_store), folder, stage]
+    assert subprocess.run(command, check=False, timeout=30).returncode == 9
+    assert (seeded_store / ".vintagelog-txn/journal.json").exists()
+
+    assert Store(seeded_store).recover_if_needed() is True
+    assert _tree(seeded_store) == before
+    assert Store(seeded_store).verify_manifest() == []
+
+
+def test_rollback_goes_on_after_it_was_interrupted_itself(
+    seeded_store: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The first attempt removes the new folders and stops; the second one has nothing left to remove."""
+    before = _tree(seeded_store)
+    store = Store(seeded_store)
+    with monkeypatch.context() as patch:
+        # The last step of a rollback; everything before it is done then.
+        patch.setattr(store, "_remove_tree_durable", Mock(side_effect=OSError("injected failure")))
+        with pytest.raises(OSError, match="injected failure"), store.transaction():
+            _write_new_source(store)
+            raise AbortCollection
+    assert not (seeded_store / "raw/new_source").exists()
+
+    assert Store(seeded_store).recover_if_needed() is True
+    assert _tree(seeded_store) == before
 
 
 def test_store_without_fcntl_rejects_writes_and_can_query(

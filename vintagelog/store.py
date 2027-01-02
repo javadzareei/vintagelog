@@ -637,6 +637,8 @@ class Store:
                 if cur.resolve() == root_resolved:
                     break
                 cur.rmdir()
+            except FileNotFoundError:
+                pass  # never created, or removed by an earlier attempt; its parent may be empty too
             except OSError:
                 break
             cur = cur.parent
@@ -663,7 +665,9 @@ class Store:
                 raise StoreIntegrityError(f"invalid transaction journal entry for {rel!r}")
             target = self.root / rel
             if not info["existed"]:
-                with suppress(NotADirectoryError):
+                # The journal names a file before its folder is made, so the folder can be missing
+                # when the write stopped in between, or when an earlier attempt already removed it.
+                with suppress(FileNotFoundError, NotADirectoryError):
                     self._unlink_durable(target)
                 self._prune_empty_parents(target)
                 continue
@@ -724,8 +728,9 @@ class Store:
     ) -> None:
         journal_path = txn_dir / _TXN_JOURNAL
         try:
-            self._restore_journal_entries(txn_dir, entries)
+            # First, because a temporary file left in a new folder would keep that folder from being removed.
             self._cleanup_txn_tmp_files()
+            self._restore_journal_entries(txn_dir, entries)
             manifest = self.root / "manifest.json"
             if pre_manifest_sha is not None:
                 if not manifest.is_file() or sha256_file(manifest) != pre_manifest_sha:
@@ -1176,7 +1181,6 @@ class Store:
         p = self.root / rel
         if _has_symlink_component(self.root, rel):
             raise StoreIntegrityError(f"symlink not allowed for raw archive {rel}")
-        _mkdirs_durable(p.parent)
         if p.exists():
             try:
                 matched = _gzip_matches_bytes(p, body)
@@ -1188,7 +1192,8 @@ class Store:
                 )
             return rel, digest
 
-        self._record_for_txn(rel)
+        self._record_for_txn(rel)  # before its folder is made, so that a rollback removes the folder too
+        _mkdirs_durable(p.parent)
         gz_bytes = _deterministic_gzip(body)
         tmp = p.parent / f".{p.name}.{secrets.token_hex(4)}.tmp"
 
