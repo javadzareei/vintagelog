@@ -54,7 +54,9 @@ def _parse_dt(text: str, lineno: int, column: str, zone: timezone | None) -> dat
         try:
             return datetime(int(text[:4]), int(text[5:7]), int(text[8:10]), tzinfo=UTC)
         except ValueError as exc:
-            raise VintageImportError(f"line {lineno}: {column!r} value {text!r} is not a real date ({exc})") from None
+            raise VintageImportError(
+                f"line {lineno}: {column!r} value {text!r} is not a real date ({exc})"
+            ) from None
     if _DATETIME_RE.fullmatch(text):
         normal = text.replace(" ", "T")
         try:

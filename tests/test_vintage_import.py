@@ -293,7 +293,12 @@ def test_cli_import_then_asof(tmp_path: Path) -> None:
 
 def test_non_finite_numbers_are_treated_as_missing(tmp_path: Path) -> None:
     store = do_import(tmp_path)
-    extra = "period,published,value\n2024-02-28,2024-04-20,nan\n2024-02-28,2024-04-21,inf\n2024-02-28,2024-04-22,1_000\n"
+    extra = (
+        "period,published,value\n"
+        "2024-02-28,2024-04-20,nan\n"
+        "2024-02-28,2024-04-21,inf\n"
+        "2024-02-28,2024-04-22,1_000\n"
+    )
     result = import_vintages(store, make_csv(tmp_path, extra), **do_import_kwargs(tmp_path))
     assert result.imported == 3
     rows = [r for r in store.observations("gdp-history") if r["published_time"].startswith("2024-04-2")]
@@ -315,10 +320,12 @@ def test_bad_dates_and_options_come_back_with_our_own_text(tmp_path: Path) -> No
     bad = "period,published,value\n2024-02-31,2024-04-10,90.0\n"
     with pytest.raises(VintageImportError) as excinfo:
         do_import(tmp_path, bad)
-    assert "line 2" in str(excinfo.value) and "not a real date" in str(excinfo.value)
+    assert "line 2" in str(excinfo.value)
+    assert "not a real date" in str(excinfo.value)
     with pytest.raises(VintageImportError) as excinfo:
         do_import(tmp_path, release_tz="+99:00")
-    assert "--release-tz" in str(excinfo.value) and "not a real UTC offset" in str(excinfo.value)
+    assert "--release-tz" in str(excinfo.value)
+    assert "not a real UTC offset" in str(excinfo.value)
     # A release time with leading blanks now works instead of dying on int().
     result = do_import(tmp_path, release_time=" 08:30")
     assert store.verify_manifest() == []
