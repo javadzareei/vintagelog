@@ -19,6 +19,7 @@ from vintagelog._time import NONEXISTENT_POLICIES, parse_utc
 from vintagelog.http import utcnow
 from vintagelog.sources import Config, Registry, load_config
 from vintagelog.store import Store, StoreIntegrityError
+from vintagelog.vintages import VintageImportError, import_vintages
 
 
 def _cli_error(message: str, code: int = 2) -> NoReturn:
@@ -422,6 +423,39 @@ def _cmd_verify(args: argparse.Namespace) -> int:
     return 1 if bad else 0
 
 
+def _cmd_import_vintages(args: argparse.Namespace) -> int:
+    try:
+        store = Store(args.store)
+        result = import_vintages(
+            store,
+            args.csv,
+            source=args.source,
+            series=args.series,
+            period_column=args.period_column,
+            vintage_column=args.vintage_column,
+            value_column=args.value_column,
+            terms_url=args.terms_url,
+            attribution=args.attribution,
+            release_time=args.release_time,
+            release_tz=args.release_tz,
+        )
+    except (VintageImportError, StoreIntegrityError, OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if result.imported:
+        first = result.first_vintage[:10]
+        last = result.last_vintage[:10]
+        print(
+            f"imported {result.imported:,} rows for {args.series} "
+            f"(vintages {first} to {last}), {result.already_there} were already there"
+        )
+    else:
+        print(
+            f"imported 0 rows for {args.series}, {result.already_there} were already there"
+        )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the top-level ``vintagelog`` argument parser."""
     ap = argparse.ArgumentParser(
@@ -543,6 +577,38 @@ def build_parser() -> argparse.ArgumentParser:
     p_verify = sub.add_parser("verify", help="verify every file in the store against manifest.json")
     p_verify.add_argument("--store", type=Path, required=True, help="dataset directory path")
     p_verify.set_defaults(func=_cmd_verify)
+
+    p_import = sub.add_parser("import", help="import historical data from a file")
+    import_sub = p_import.add_subparsers(dest="import_kind", required=True)
+    p_vintages = import_sub.add_parser(
+        "vintages", help="import past vintages from a CSV file (one row: period, published, value)"
+    )
+    p_vintages.add_argument("csv", type=Path, help="the CSV file to import")
+    p_vintages.add_argument("--store", type=Path, required=True, help="dataset directory path")
+    p_vintages.add_argument("--source", required=True, help="source id for the imported data")
+    p_vintages.add_argument("--series", required=True, help="series name (becomes SOURCE.SERIES)")
+    p_vintages.add_argument(
+        "--period-column", required=True, help="CSV column with the period a value describes"
+    )
+    p_vintages.add_argument(
+        "--vintage-column", required=True, help="CSV column with the publication day or time"
+    )
+    p_vintages.add_argument("--value-column", required=True, help="CSV column with the number")
+    p_vintages.add_argument(
+        "--terms-url", required=True, help="terms of use of the source the file came from"
+    )
+    p_vintages.add_argument("--attribution", required=True, help="attribution text recorded for the source")
+    p_vintages.add_argument(
+        "--release-time",
+        metavar="HH:MM",
+        help="publication time within the release day (default: end of the day)",
+    )
+    p_vintages.add_argument(
+        "--release-tz",
+        default="UTC",
+        help="fixed UTC offset of publication days, e.g. 'UTC' or '+02:00' (default: UTC)",
+    )
+    p_vintages.set_defaults(func=_cmd_import_vintages)
 
     return ap
 
