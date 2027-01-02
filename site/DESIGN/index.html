@@ -1,0 +1,1371 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="What did the data say at this moment? An append-only log of data vintages for honest backtests">
+      
+      
+      
+        <link rel="canonical" href="https://javadzareei.github.io/vintagelog/DESIGN/">
+      
+      
+      
+      
+        <link rel="prev" href="./..">
+      
+      
+        <link rel="next" href="../DEPLOYMENT/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="zensical-0.1.8">
+    
+    
+      
+        <title>Design and architecture - vintagelog</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.537d608f.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce((e,t)=>(e<<5)-e+t.charCodeAt(0),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="./.." title="vintagelog" class="md-header__button md-logo" aria-label="vintagelog" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            vintagelog
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Design and architecture
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/javadzareei/vintagelog" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    javadzareei/vintagelog
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="vintagelog" class="md-nav__button md-logo" aria-label="vintagelog" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    vintagelog
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/javadzareei/vintagelog" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    javadzareei/vintagelog
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design and architecture
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design and architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-storage-layout" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. Storage layout
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Storage layout">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#append-only-write-once-and-crash-safe-transaction-guarantees" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Append-only, write-once, and crash-safe transaction guarantees
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-observation-record-schema" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. Observation record schema
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-time-field-rules-precision-and-anti-look-ahead-invariants" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. Time-field rules, precision, and anti-look-ahead invariants
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Time-field rules, precision, and anti-look-ahead invariants">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#subsecond-precision-and-parsed-utc-comparisons" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Subsecond precision and parsed UTC comparisons
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#live-observations-vs-backfilled-history" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Live observations vs. backfilled history
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#receipt-ordered-revisions-and-validation-state-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Receipt-ordered revisions and validation-state evidence
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#point-in-time-query-semantics-vintagelogload" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Point-in-time query semantics (<code>vintagelog.load</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#daily-cutoffs-and-daylight-saving-time-loaddaily" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Daily cutoffs and daylight saving time (<code>load.daily</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-reliability-boundary-validation-pagination-and-usable-data-tracking" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Reliability, boundary validation, pagination, and usable-data tracking
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-manifest-integrity-and-trust-model-storeverify_manifest" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5. Manifest integrity and trust model (<code>Store.verify_manifest</code>)
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Manifest integrity and trust model (Store.verify_manifest)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pre-collection-guard-recovery-missing-stores-and-external-trust-anchor" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pre-collection guard, recovery, missing stores, and external trust anchor
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-optional-cloudflare-worker-github-oidc-hand-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6. Optional Cloudflare Worker &amp; GitHub OIDC hand-off
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. Optional Cloudflare Worker &amp; GitHub OIDC hand-off">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#shared-wire-byte-budget-overlap-cursor-and-gap-monitoring" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Shared wire-byte budget, overlap cursor, and gap monitoring
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#edge-versus-git-acquisition-clock-and-worker-url-precedence" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Edge-versus-Git acquisition clock and Worker URL precedence
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#export-attribution-and-basis-labels" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Export attribution and basis labels
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oidc-authentication-and-credential-hygiene" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        OIDC authentication and credential hygiene
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../DEPLOYMENT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Deployment
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ROADMAP/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Plans
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Plans
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrades/historical-vintage-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Historical vintage import
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-storage-layout" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. Storage layout
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Storage layout">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#append-only-write-once-and-crash-safe-transaction-guarantees" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Append-only, write-once, and crash-safe transaction guarantees
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-observation-record-schema" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. Observation record schema
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-time-field-rules-precision-and-anti-look-ahead-invariants" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. Time-field rules, precision, and anti-look-ahead invariants
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Time-field rules, precision, and anti-look-ahead invariants">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#subsecond-precision-and-parsed-utc-comparisons" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Subsecond precision and parsed UTC comparisons
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#live-observations-vs-backfilled-history" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Live observations vs. backfilled history
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#receipt-ordered-revisions-and-validation-state-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Receipt-ordered revisions and validation-state evidence
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#point-in-time-query-semantics-vintagelogload" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Point-in-time query semantics (<code>vintagelog.load</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#daily-cutoffs-and-daylight-saving-time-loaddaily" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Daily cutoffs and daylight saving time (<code>load.daily</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-reliability-boundary-validation-pagination-and-usable-data-tracking" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Reliability, boundary validation, pagination, and usable-data tracking
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-manifest-integrity-and-trust-model-storeverify_manifest" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        5. Manifest integrity and trust model (<code>Store.verify_manifest</code>)
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Manifest integrity and trust model (Store.verify_manifest)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pre-collection-guard-recovery-missing-stores-and-external-trust-anchor" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pre-collection guard, recovery, missing stores, and external trust anchor
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-optional-cloudflare-worker-github-oidc-hand-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        6. Optional Cloudflare Worker &amp; GitHub OIDC hand-off
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. Optional Cloudflare Worker &amp; GitHub OIDC hand-off">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#shared-wire-byte-budget-overlap-cursor-and-gap-monitoring" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Shared wire-byte budget, overlap cursor, and gap monitoring
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#edge-versus-git-acquisition-clock-and-worker-url-precedence" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Edge-versus-Git acquisition clock and Worker URL precedence
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#export-attribution-and-basis-labels" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Export attribution and basis labels
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oidc-authentication-and-credential-hygiene" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        OIDC authentication and credential hygiene
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+    <a href="https://github.com/javadzareei/vintagelog/edit/main/docs/DESIGN.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <span aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-file-pen" viewBox="0 0 24 24"><path d="M12.659 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v9.34"/><path d="M14 2v5a1 1 0 0 0 1 1h5M10.378 12.622a1 1 0 0 1 3 3.003L8.36 20.637a2 2 0 0 1-.854.506l-2.867.837a.5.5 0 0 1-.62-.62l.836-2.869a2 2 0 0 1 .506-.853z"/></svg>
+      </span>
+      <span class="md-visually-hidden">Edit this page</span>
+    </a>
+  
+  
+
+
+<h1 id="vintagelog-design-data-model">vintagelog Design &amp; Data Model<a class="headerlink" href="#vintagelog-design-data-model" title="Permanent link">&para;</a></h1>
+<p>This document specifies the storage layout, observation schema (version 3, with backward-compatible reading of versions 1 and 2), time precision and timezone rules, point-in-time query semantics, manifest integrity guarantees, and the optional Cloudflare Worker OIDC hand-off.</p>
+<h2 id="1-storage-layout">1. Storage layout<a class="headerlink" href="#1-storage-layout" title="Permanent link">&para;</a></h2>
+<p>A <code>vintagelog</code> store is a plain directory (typically tracked on an orphan Git branch such as <code>vintagelog-data</code>):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>&lt;store-root&gt;/
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>  raw/&lt;source&gt;/&lt;YYYY-MM&gt;/&lt;sha256&gt;[-backfill].json.gz   Content-addressed raw HTTP body (deterministic gzip, mtime=0)
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>  obs/&lt;source&gt;/&lt;YYYY-MM&gt;.jsonl                         Append-only observations, partitioned by month observed
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>  receipts/&lt;source&gt;/&lt;YYYY-MM&gt;.jsonl                    Compact confirmation receipts for unchanged repeat observations
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>  revisions/&lt;source&gt;.jsonl                             Value changes derived from obs/ + receipts/ in receipt order
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>  runs/&lt;YYYY-MM&gt;.jsonl                                 Append-only per-run log (attempts, statuses, counts)
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>  status.json                                          Current per-source status (usable/transport success, streaks)
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>  quality/latest.json                                  Machine-readable descriptive quality report
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>  quality/latest.md                                    Human-readable Markdown quality report
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>  README.md                                            Generated summary of dataset, sources, and terms
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>  manifest.json                                        Schema-validated size, SHA-256, JSONL row count, and total
+</code></pre></div>
+<h3 id="append-only-write-once-and-crash-safe-transaction-guarantees">Append-only, write-once, and crash-safe transaction guarantees<a class="headerlink" href="#append-only-write-once-and-crash-safe-transaction-guarantees" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Content-addressed, write-once raw archives (schema 2+)</strong>: Raw HTTP bodies are stored at <code>raw/&lt;source&gt;/&lt;YYYY-MM&gt;/&lt;sha256&gt;[-backfill].json.gz</code> with deterministic gzip (<code>mtime=0</code>, empty filename header). If an identical body already exists at that path, its decompressed bytes are verified rather than overwritten; different responses can never overwrite each other even when collected within the same second. Legacy schema-1 stores with run-id filenames (<code>&lt;run_id&gt;[-backfill].json.gz</code>) remain readable and verifiable.</li>
+<li><strong>Collision-resistant run identifiers (schema 2+)</strong>: Both the Python collector and the Cloudflare Worker generate run IDs of the form <code>YYYYMMDDTHHMMSSZ-&lt;ffffff&gt;-&lt;8hex&gt;</code> (UTC timestamp with microseconds plus 32-bit random hex suffix), which sort chronologically alongside legacy <code>YYYYMMDDTHHMMSSZ</code> IDs without colliding within the same second.</li>
+<li><strong>Compact confirmation receipts (schema 3)</strong>: Equivalent repeat observations (<code>value</code>, <code>value_norm</code>, <code>validation</code>, and <code>issues</code> matching the immediate chronological predecessor) are recorded compactly in <code>receipts/&lt;source&gt;/&lt;YYYY-MM&gt;.jsonl</code> referencing <code>(base_run_id, base_source_order)</code> and hydrated on read into full observation records. Deduplication happens only when deriving the query view or revision log, so a late out-of-order intervening value never hides a subsequent repeat confirmation.</li>
+<li><strong>Single-writer advisory lock (POSIX)</strong>: A store supports one writer at a time on POSIX systems (Linux, macOS). <code>Store.lock()</code> (acquired automatically by <code>collect.run()</code>, <code>collect.process()</code>, <code>Store.transaction()</code>, and direct store writes) takes a non-blocking exclusive POSIX advisory lock (<code>fcntl.flock</code> on the store directory descriptor) across the full recover/verify → collect → finalize critical section, with per-thread reentrancy and fork safety, failing cleanly with <code>StoreIntegrityError</code> (CLI exit code <code>2</code>) if another writer or reader holds the lock or if POSIX <code>fcntl</code> is unavailable. Legacy <code>.vintagelog.lock</code> files remain excluded from manifest tracking.</li>
+<li><strong>On-disk transaction journal and crash recovery (schema 3)</strong>: Collection entry points (<code>collect.run</code>, <code>collect.process</code>) and <code>Store.commit_source_obs</code> record pre-images under <code>.vintagelog-txn/</code> before modifying store files and catch <code>BaseException</code> (including <code>KeyboardInterrupt</code>). Rollback keeps the journal and all backups in <code>.vintagelog-txn/</code> until every file restore finishes and the restored <code>manifest.json</code> verifies; if a restore fails partway or an interruption bypasses in-process cleanup, <code>Store.recover_if_needed()</code> retries recovery automatically at the next writer entry point while preserving fail-closed rejection for unrelated corruption.</li>
+<li><strong>Writes reach the disk in order</strong>: every store file, transaction journal entry and backup is written to a temporary file, flushed with <code>fsync</code>, renamed into place, and its directory flushed before the next write starts. New directories and removals (rolled-back files, the finished <code>.vintagelog-txn/</code>) are flushed the same way, so after a power loss the journal on disk always describes the files on disk. Raw archives are linked into place; where the filesystem refuses hard links (<code>EPERM</code>, <code>EXDEV</code>, <code>ENOTSUP</code>), the archive is created in place, and an archive that already exists is accepted only when it holds the same body. <code>manifest.json</code> takes each file's size, digest and row count from a single read.</li>
+<li><strong>One record per key</strong>: each <code>(run_id, source_order)</code> pair appears once per source across observations and receipts. Reads raise <code>StoreIntegrityError</code> and <code>vintagelog verify</code> reports a duplicate. A collection that reuses a run id must carry the same value for each record it already stored; a different value is refused instead of being dropped as a repeat. Legacy schema-1 rows have no <code>source_order</code>, so all rows of one schema-1 run share <code>(run_id, 0)</code>; they are exempt from this check, and a later repeat of a value from a multi-row schema-1 run is stored as a full observation rather than a receipt.</li>
+</ul>
+<h2 id="2-observation-record-schema">2. Observation record schema<a class="headerlink" href="#2-observation-record-schema" title="Permanent link">&para;</a></h2>
+<p>Every line in <code>obs/&lt;source&gt;/&lt;YYYY-MM&gt;.jsonl</code> is a canonical JSON object (sorted keys, UTF-8). Current schema version is <code>3</code>; readers and verifiers continue to accept schema version <code>1</code> and <code>2</code> records.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>schema</code></td>
+<td><code>int</code></td>
+<td>Schema version (<code>3</code>; legacy <code>1</code> and <code>2</code> supported on read).</td>
+</tr>
+<tr>
+<td><code>dataset</code></td>
+<td><code>str</code></td>
+<td>Dataset identifier from configuration.</td>
+</tr>
+<tr>
+<td><code>source</code></td>
+<td><code>str</code></td>
+<td>Source id from configuration.</td>
+</tr>
+<tr>
+<td><code>provider</code></td>
+<td><code>str</code></td>
+<td>Human-readable provider name.</td>
+</tr>
+<tr>
+<td><code>endpoint</code></td>
+<td><code>str</code></td>
+<td>HTTPS URL fetched for this observation, with the values of credential query parameters replaced by <code>REDACTED</code>.</td>
+</tr>
+<tr>
+<td><code>series</code></td>
+<td><code>str</code></td>
+<td>Logical series identifier (e.g. <code>altme.fng</code>, <code>ust.avg_rate.bills</code>).</td>
+</tr>
+<tr>
+<td><code>asset</code></td>
+<td><code>str</code></td>
+<td>Asset, entity, or domain tag associated with the series.</td>
+</tr>
+<tr>
+<td><code>event_time</code></td>
+<td><code>str</code></td>
+<td>UTC ISO-8601 instant that the value refers to (preserves subseconds whenever non-zero).</td>
+</tr>
+<tr>
+<td><code>reference_period</code></td>
+<td><code>str \| null</code></td>
+<td>Optional calendar or macro reference period (e.g. <code>2026-Q3</code>, <code>2026-10</code>, <code>2026-11-06</code>).</td>
+</tr>
+<tr>
+<td><code>published_time</code></td>
+<td><code>str \| null</code></td>
+<td>UTC ISO-8601 instant the provider states it published the value, if reported.</td>
+</tr>
+<tr>
+<td><code>collected_time</code></td>
+<td><code>str</code></td>
+<td>UTC ISO-8601 instant with microsecond precision (<code>.ffffffZ</code>) when the response was received.</td>
+</tr>
+<tr>
+<td><code>first_observed_time</code></td>
+<td><code>str</code></td>
+<td>First UTC ISO-8601 microsecond instant this collector saw this state (value, normalised value and unit, validation and issues).</td>
+</tr>
+<tr>
+<td><code>available_time</code></td>
+<td><code>str</code></td>
+<td>Earliest instant a live consumer could have known this row. Always equals <code>first_observed_time</code>, never earlier.</td>
+</tr>
+<tr>
+<td><code>assumed_available_time</code></td>
+<td><code>str</code></td>
+<td><strong>Estimate for historical analysis only</strong> (see rules below).</td>
+</tr>
+<tr>
+<td><code>vintage_time</code></td>
+<td><code>str \| null</code> (optional)</td>
+<td>UTC ISO-8601 instant when a provider originally published an imported vintage; must not be later than <code>first_observed_time</code>. Omitted or <code>null</code> on collected rows.</td>
+</tr>
+<tr>
+<td><code>backfill</code></td>
+<td><code>bool</code></td>
+<td><code>true</code> for explicit backfill requests or older valid rows in a multi-row response; <code>false</code> for live newest valid observations and failed rows.</td>
+</tr>
+<tr>
+<td><code>backfill_provenance</code></td>
+<td><code>str \| null</code></td>
+<td>Schema 2: <code>"explicit_backfill"</code>, <code>"historical_in_batch"</code>, or <code>null</code> for live/failed rows.</td>
+</tr>
+<tr>
+<td><code>unit</code></td>
+<td><code>str</code></td>
+<td>Raw provider unit (e.g. <code>percent</code>, <code>index_0_100</code>).</td>
+</tr>
+<tr>
+<td><code>value</code></td>
+<td><code>Any</code></td>
+<td>Raw value as returned by the provider.</td>
+</tr>
+<tr>
+<td><code>unit_norm</code></td>
+<td><code>str</code></td>
+<td>Normalized unit (e.g. <code>fraction</code>, <code>index_0_100</code>).</td>
+</tr>
+<tr>
+<td><code>value_norm</code></td>
+<td><code>float \| null</code></td>
+<td>Normalized numeric value (<code>float(value) * scale</code>), or <code>null</code> if validation failed.</td>
+</tr>
+<tr>
+<td><code>freshness_s</code></td>
+<td><code>float</code></td>
+<td>Seconds between <code>published_time</code> (or <code>event_time</code>) and <code>collected_time</code>.</td>
+</tr>
+<tr>
+<td><code>validation</code></td>
+<td><code>str</code></td>
+<td><code>"ok"</code>, <code>"warn"</code>, or <code>"fail"</code>. Failed rows remain stored for auditability and are excluded from queries by default.</td>
+</tr>
+<tr>
+<td><code>issues</code></td>
+<td><code>list[str]</code></td>
+<td>Validation failure and warning codes (<code>missing_or_not_numeric</code>, <code>out_of_range[...]</code>, <code>event_in_future</code>, <code>stale</code>, <code>published_before_event</code>, <code>published_after_received</code>, <code>clock_skew</code>).</td>
+</tr>
+<tr>
+<td><code>revises</code></td>
+<td><code>dict \| null</code></td>
+<td>Predecessor metadata (<code>{"value": ..., "first_observed_time": ...}</code>) computed in canonical receipt order; queries only expose predecessors knowable at the query instant.</td>
+</tr>
+<tr>
+<td><code>validation_change</code></td>
+<td><code>dict</code> (optional)</td>
+<td>Schema 2: recorded when the same value transitions validation state (e.g. <code>"fail"</code> to <code>"ok"</code>), preserving <code>previous_validation</code>, <code>previous_issues</code>, and <code>previous_first_observed_time</code>.</td>
+</tr>
+<tr>
+<td><code>raw</code></td>
+<td><code>dict</code></td>
+<td><code>{"path": "&lt;rel&gt;", "sha256": "&lt;hex&gt;"}</code> pointing to the archived raw payload and its uncompressed body SHA-256.</td>
+</tr>
+<tr>
+<td><code>run_id</code></td>
+<td><code>str</code></td>
+<td>Collision-resistant UTC run identifier (<code>YYYYMMDDTHHMMSSZ-&lt;ffffff&gt;-&lt;8hex&gt;</code>, or legacy <code>YYYYMMDDTHHMMSSZ</code>).</td>
+</tr>
+<tr>
+<td><code>source_order</code></td>
+<td><code>int</code></td>
+<td>Schema 2: 0-based index within the source's parsed list for deterministic receipt-order tie-breaking (defaults to <code>0</code> for schema 1).</td>
+</tr>
+<tr>
+<td><code>collector_commit</code></td>
+<td><code>str \| null</code></td>
+<td>Collector repository commit hash (e.g. <code>GITHUB_SHA</code>), if available.</td>
+</tr>
+<tr>
+<td><code>extra</code></td>
+<td><code>dict</code></td>
+<td>Additional provider-specific metadata (such as <code>next_update_time</code> or classification labels).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-time-field-rules-precision-and-anti-look-ahead-invariants">3. Time-field rules, precision, and anti-look-ahead invariants<a class="headerlink" href="#3-time-field-rules-precision-and-anti-look-ahead-invariants" title="Permanent link">&para;</a></h2>
+<h3 id="subsecond-precision-and-parsed-utc-comparisons">Subsecond precision and parsed UTC comparisons<a class="headerlink" href="#subsecond-precision-and-parsed-utc-comparisons" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Receipt instants (<code>collected_time</code>, <code>first_observed_time</code>, <code>available_time</code>, <code>received_at</code>) and decision instants (<code>decision_time</code>, <code>known_from</code>) are stored with microsecond precision (<code>.ffffffZ</code>). The Cloudflare Worker's clock counts whole milliseconds and reports <code>.sssZ</code>; the collector stores a Worker <code>received_at</code> as the end of that millisecond (<code>.sss</code> + 1 ms), so a Worker receipt is never known before the response arrived. Older Workers padded the value to <code>.sss000Z</code>; those values are treated the same way. A fraction with non-zero digits after the third is kept as given.</li>
+<li>All comparisons parse timestamps into UTC <code>datetime</code> instants rather than comparing raw strings. Offset ISO-8601 inputs (such as <code>2026-01-02T11:00:00-01:00</code>) are converted to UTC before comparison.</li>
+<li><strong>Strict-mode rule for second-only rows (schema 1 / legacy)</strong>: A stored row whose receipt or availability timestamp lacks fractional seconds (e.g. <code>2026-01-02T12:00:00Z</code>) may have been floored from a later subsecond instant within that second. In strict mode (<code>basis="observed"</code>, and for revision gating under <code>basis="assumed"</code>), such rows become eligible at the <strong>next whole second</strong> (<code>parsed + 1s</code>). Rows stored with explicit fractional seconds (including <code>.000000Z</code>) are eligible at their exact parsed UTC instant.</li>
+</ul>
+<h3 id="live-observations-vs-backfilled-history">Live observations vs. backfilled history<a class="headerlink" href="#live-observations-vs-backfilled-history" title="Permanent link">&para;</a></h3>
+<p>When a source returns a batch of observations at <code>received_at</code>:</p>
+<ol>
+<li>Negative or non-finite <code>assumed_lag</code> values are rejected at configuration and <code>Source</code> construction time. A source that sets no <code>assumed_lag</code> has none: its backfilled rows are not dated from <code>event_time</code> at all (rule 5).</li>
+<li>Live vs. backfill classification is decided <strong>per series from valid rows only</strong>: one invalid row (such as a future-dated <code>event_in_future</code> record) cannot become the batch maximum or reclassify valid live rows as backfill.</li>
+<li>A row is marked <code>backfill = true</code> <strong>only</strong> when either:<ul>
+<li>the run explicitly fetched <code>source.backfill_url</code> (<code>backfill_provenance = "explicit_backfill"</code>), or</li>
+<li>the row is a valid older historical entry (<code>event_time &lt; valid_newest_for_series</code>) in a multi-row response (<code>backfill_provenance = "historical_in_batch"</code>).</li>
+</ul>
+</li>
+<li>A genuinely delayed live newest valid observation (<code>received_at - event_time &gt; source.stale_after</code>) is flagged with <code>"stale"</code> in <code>issues</code>, <strong>not</strong> marked as <code>backfill = true</code>: its <code>assumed_available_time</code> remains <code>received_at</code> so a live publication outage is never silently backdated.</li>
+<li>For <code>backfill = true</code> rows, explicit <code>published_time</code> (when present) acts as a lower bound on assumed availability:
+    <code>assumed_available_time = min(max(event_time + source.assumed_lag, published_time), received_at)</code>.
+    When the source sets no <code>assumed_lag</code>, <code>event_time</code> is no evidence of when a value was public, so
+    <code>assumed_available_time = min(max(event_time, published_time), received_at)</code>, or <code>received_at</code> when there is no <code>published_time</code>.
+    Contradictory provider clocks (<code>published_time &lt; event_time</code> or <code>published_time &gt; received_at</code>) are flagged with <code>"published_before_event"</code> and <code>"published_after_received"</code> in <code>issues</code>.</li>
+<li><code>available_time</code> is <strong>always</strong> <code>first_observed_time</code> (never backdated).</li>
+</ol>
+<h3 id="receipt-ordered-revisions-and-validation-state-evidence">Receipt-ordered revisions and validation-state evidence<a class="headerlink" href="#receipt-ordered-revisions-and-validation-state-evidence" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Receipts are immutable evidence ordered canonically by <code>(parse_utc(first_observed_time), run_id, source_order)</code>.</li>
+<li>When collecting a candidate observation at key <code>K</code>, deduplication compares only against the immediate chronological predecessor <code>&lt;= K</code>:<ul>
+<li>An earlier out-of-order receipt (for example from a delayed Worker run) is <strong>never</strong> dropped as a duplicate of a later receipt.</li>
+<li>A change in validation state for the same value (for example <code>"fail"</code> due to <code>event_in_future</code> becoming <code>"ok"</code> after the event passes) is stored as new timestamped evidence with <code>validation_change</code> metadata rather than dropped as unchanged.</li>
+</ul>
+</li>
+<li>Original vs. revision status, duplicate skipping, and predecessor <code>revises</code> metadata are computed in canonical receipt order both when deriving <code>revisions/&lt;source&gt;.jsonl</code> and during queries. A query at instant <code>t</code> only exposes <code>revises</code> metadata for predecessors knowable at <code>t</code>.</li>
+</ul>
+<h3 id="point-in-time-query-semantics-vintagelogload">Point-in-time query semantics (<code>vintagelog.load</code>)<a class="headerlink" href="#point-in-time-query-semantics-vintagelogload" title="Permanent link">&para;</a></h3>
+<p>All query functions and ISO timestamp parsers (including <code>json_records</code> with <code>event_time_format = "iso"</code> and <code>published_time_field</code>) reject naive <code>datetime</code> objects and naive ISO-8601 strings (<code>ValueError</code> / <code>ParseError</code>) to eliminate host-timezone bugs; <code>event_time_format = "date"</code> explicitly maps <code>YYYY-MM-DD</code> calendar dates to <code>00:00:00Z</code> UTC.</p>
+<p>For any query instant <code>t</code> (UTC):</p>
+<ul>
+<li><strong><code>basis="observed"</code></strong> (strict forward evaluation):<ul>
+<li><code>known_from(row) = max(strict_eligible_at(available_time), strict_eligible_at(first_observed_time))</code>.</li>
+<li>Strict queries never return a value before the instant it was first received.</li>
+</ul>
+</li>
+<li><strong><code>basis="assumed"</code></strong> (<strong>estimate for historical analysis only</strong>):<ul>
+<li>Clearly labelled as an estimate (<code>basis="assumed"</code>, <code>is_estimate=True</code> in <code>as_of()</code>, <code>vintage_as_of()</code>, and <code>daily()</code> outputs; <code>"observed"</code> queries set <code>is_estimate=False</code>, and <code>"vintage"</code> sets <code>is_estimate=True</code>); a lag alone cannot prove which vintage was public at an earlier instant.</li>
+<li>For an original (initial receipt in receipt order) row: <code>known_from(row) = max(assumed_available_time, min(published_time, first_observed_time))</code> (when <code>published_time</code> is present; otherwise <code>assumed_available_time</code>).</li>
+<li>For any subsequent receipt of the same event (either a value revision or a validation-state transition in canonical receipt order): <code>known_from(row) = max(assumed_available_time, strict_eligible_at(first_observed_time))</code>. Revisions and later validation-state transitions are never projected backward before their own receipt.</li>
+</ul>
+</li>
+<li><strong><code>basis="vintage"</code></strong> (<strong>estimate for historical analysis only</strong>):<ul>
+<li>Uses optional <code>vintage_time</code> as <code>known_from(row)</code> for both original rows and revisions, so imported historical vintages become visible at the provider's release instant while <code>basis="observed"</code> stays strictly tied to receipt time.</li>
+<li>Rows without <code>vintage_time</code> fall back to the <code>basis="assumed"</code> rules above, allowing mixed stores of imported history and live collection.</li>
+<li>When an event contains any row with <code>vintage_time</code>, rows for that event are ordered by their knowledge time (breaking ties by canonical receipt order) before collapsing equivalent consecutive states and computing <code>revises</code>.</li>
+<li>The latest <code>vintage_time</code> wins, whatever the order of the import was: older vintages can be imported after newer ones, and <code>verify</code> accepts that.</li>
+<li>A later receipt of the same value without <code>vintage_time</code> counts from its own receipt. It can bring a value back after an imported release in between, but it never makes the value known earlier.</li>
+<li><code>revises</code> shows no time after <code>t</code>. The predecessor's <code>first_observed_time</code> is <code>null</code> when it was imported after <code>t</code>, and its <code>vintage_time</code>, if it has one, is given next to it. <code>validation_change</code> follows the same order and rule (<code>previous_first_observed_time</code>, <code>previous_vintage_time</code>). The row's own receipt times stay as they are, also when they are after <code>t</code>.</li>
+<li>The stored links name the predecessor in receipt order. When that predecessor is not among the rows, for example because it failed validation, a row with <code>vintage_time</code> shows no predecessor: it may have come out first.</li>
+<li>Clearly labelled as an estimate (<code>basis="vintage"</code>, <code>is_estimate=True</code> in <code>as_of()</code>, <code>vintage_as_of()</code>, <code>daily()</code>, and <code>vintagelog.pandas.as_of_join()</code> outputs).</li>
+</ul>
+</li>
+</ul>
+<p>Given eligible rows (<code>known_from &lt;= t</code>):</p>
+<ul>
+<li>Receipts are equivalent only when their whole state matches: <code>value</code>, <code>value_norm</code>, <code>unit_norm</code>, <code>validation</code> and <code>issues</code>. A receipt that changes only the normalised value or unit (for example after a <code>scale</code> or <code>unit_norm</code> change in the config) is a new state that queries return from its own receipt time. Values are compared by JSON type as well as content, so <code>true</code>, <code>1</code> and <code>1.0</code> are different values and a change between them is a revision.</li>
+<li>Eligibility is evaluated before equivalent eligible receipts are collapsed, so a precise confirmation remains visible even beside an earlier legacy second-only receipt whose <code>+1s</code> strict guard has not yet opened (while full receipt order still identifies revisions under <code>basis="assumed"</code>).</li>
+<li><strong>Committed queries</strong>: <code>load.rows()</code>, <code>vintagelog asof</code> and <code>vintagelog check</code> (including its run history) materialize a manifest-verified snapshot, taking a shared POSIX directory lock bounded by <code>read_timeout</code> (CLI <code>--read-timeout</code>, default <code>60</code> seconds) when POSIX locking is available, hashing the exact bytes read for each consumed observation, receipt, and status file against <code>manifest.json</code>, and retrying once on a transient digest mismatch before raising <code>StoreIntegrityError</code>. On platforms without POSIX <code>fcntl</code>, read-only queries still verify every consumed file against the committed manifest.</li>
+<li><code>vintage_as_of(rows, t, basis)</code> returns, per parsed UTC <code>event_time</code>, the latest eligible row in canonical receipt order with query-eligible <code>revises</code>, <code>basis</code>, and <code>is_estimate</code> metadata, sorted ascending by UTC <code>event_time</code>.</li>
+<li><code>as_of(rows, t, basis)</code> returns the last element of <code>vintage_as_of(rows, t, basis)</code>, or <code>None</code>.</li>
+</ul>
+<h3 id="daily-cutoffs-and-daylight-saving-time-loaddaily">Daily cutoffs and daylight saving time (<code>load.daily</code>)<a class="headerlink" href="#daily-cutoffs-and-daylight-saving-time-loaddaily" title="Permanent link">&para;</a></h3>
+<p><code>daily(rows, start, end, decision_time, basis, *, nonexistent="shift_forward")</code> evaluates <code>as_of()</code> once per calendar day at the required <code>decision_time</code>:</p>
+<ul>
+<li>A naive <code>datetime.time</code> is interpreted as UTC.</li>
+<li>A timezone-aware <code>datetime.time</code> (including date-dependent IANA <code>ZoneInfo</code> zones such as <code>ZoneInfo("Europe/Paris")</code>) is combined with each calendar date <code>d</code> <strong>before</strong> resolving <code>utcoffset()</code>, so summer and winter offsets are resolved for that exact date.</li>
+<li><strong>Ambiguous local times (DST fall-back folds)</strong>: <code>decision_time.fold</code> is preserved (<code>fold=0</code>, the default, selects the earlier occurrence; <code>fold=1</code> selects the later occurrence). In the CLI, pass <code>--fold 0</code> or <code>--fold 1</code> alongside <code>--daily-at</code> and <code>--tz</code>.</li>
+<li><strong>Nonexistent local times (DST spring-forward gaps)</strong>: controlled by <code>nonexistent</code> (CLI <code>--nonexistent</code>):<ul>
+<li><code>"shift_forward"</code> (default): resolves to the exact first valid instant immediately after the gap (e.g. <code>2026-03-29 02:30 Europe/Paris</code> -&gt; <code>2026-03-29T01:00:00.000000Z</code>, which is <code>03:00:00 CEST</code>).</li>
+<li><code>"shift_backward"</code>: resolves to one microsecond before the transition (<code>2026-03-29T00:59:59.999999Z</code>, <code>01:59:59.999999 CET</code>).</li>
+<li><code>"raise"</code>: raises <code>ValueError</code> (CLI exits <code>2</code> with a concise error on <code>stderr</code>).</li>
+</ul>
+</li>
+</ul>
+<h2 id="4-reliability-boundary-validation-pagination-and-usable-data-tracking">4. Reliability, boundary validation, pagination, and usable-data tracking<a class="headerlink" href="#4-reliability-boundary-validation-pagination-and-usable-data-tracking" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>HTTP transport isolation and body-read retries</strong>: <code>vintagelog.http.fetch()</code> and <code>worker/worker.js</code> retry transient network errors (including <code>urllib.error.URLError</code>, <code>TimeoutError</code>, <code>OSError</code>, <code>http.client.HTTPException</code> such as <code>IncompleteRead</code>, and rejected <code>arrayBuffer()</code> body reads after HTTP 200), HTTP 429 and 5xx responses with bounded exponential backoff while preserving the HTTP status in attempt diagnostics. A <code>Retry-After</code> of up to 60 s (<code>max_wait_s</code> in Python) is waited for; a longer one ends the retries for that source in that run rather than being retried early. Each source also has a deadline across all its pages and retries (<code>deadline_s</code>, default 600 s), and every attempt's timeout is cut to the time left. Both implementations run the shared cases in <code>worker/fetch-policy-vectors.json</code>. HTTP 403 and 451 are terminal refusals: never retried, never worked around, and never bypassed via direct fallback when reported by the Worker in the same run.</li>
+<li><strong>Boundary validation and storage-error isolation</strong>: Source identifiers must match <code>[A-Za-z0-9_.-]+</code> (excluding <code>.</code> and <code>..</code>). External source payloads, plugin request builders/parsers, TOML configuration bounds (<code>scale</code>, <code>lo &lt;= hi</code>, finite non-negative staleness thresholds, <code>schedule_minutes</code> in <code>0..1439</code>, valid cadences), and Worker run/source records are validated for shape, types, strict JSON serializability (<code>allow_nan=False</code>), and timestamp/chronology invariants at the boundary. Data and plugin errors become per-source failures so independent sources continue and the run log (<code>runs/*.jsonl</code>) is written; storage errors (<code>OSError</code>, <code>StoreIntegrityError</code>) and <code>BaseException</code> interrupts roll back uncommitted updates and abort finalization so <code>manifest.json</code> never blesses a partial write.</li>
+<li><strong>Bounded pagination and coverage warnings</strong>: Paginated sources (such as Treasury Fiscal Data via <code>pagination = "treasury"</code>) enforce same-origin HTTPS pagination bounded by <code>max_pages</code> (live) and <code>backfill_max_pages</code> (backfill). Every page is archived individually with per-page raw provenance (<code>raw_pages</code> on the run entry and <code>raw</code> on each observation), and stopping early at the page cap records coverage metadata and emits a <code>coverage_truncated</code> warning.</li>
+<li><strong>Usable-data success vs. transport success</strong>: <code>collect_source()</code> records <code>transport_ok</code> separately from <code>usable_ok</code> (<code>n_usable &gt; 0</code>, i.e. at least one parsed observation passed validation). In <code>status.json</code>, <code>last_transport_ok</code> tracks HTTP/parse success while <code>last_usable_ok</code> (and <code>last_ok</code>) track usable-data success and drive <code>due_here()</code> fallback and staleness checks. <code>vintagelog collect</code> exits <code>1</code> when any requested source produces no usable data (use <code>--allow-partial</code> to exit <code>0</code> on partial success when at least one source succeeds) or when a configured Worker pull fails without being recovered by direct fallback for all requested sources. <code>vintagelog check --fail-on-stale</code> treats configured sources with no usable success (<code>never_collected_sources</code>, <code>never_succeeded_sources</code>) as stale.</li>
+<li><strong>Chronological failure streaks</strong>: <code>update_status()</code> derives <code>last_ok</code>, <code>last_usable_ok</code>, <code>last_transport_ok</code>, <code>last_error</code>, and <code>consecutive_failures</code> from outcomes sorted chronologically by <code>(parse_utc(at), run_id)</code>, merging persisted <code>runs/</code> with recorded outcomes.</li>
+<li><strong>Environment attribution</strong>: <code>fetched_by</code> is derived from the runtime environment (<code>github-actions</code> when <code>GITHUB_ACTIONS=true</code>, <code>worker</code> for Worker-ingested runs or <code>VINTAGELOG_FETCHED_BY=worker</code>, and <code>local</code> otherwise).</li>
+</ul>
+<h2 id="5-manifest-integrity-and-trust-model-storeverify_manifest">5. Manifest integrity and trust model (<code>Store.verify_manifest</code>)<a class="headerlink" href="#5-manifest-integrity-and-trust-model-storeverify_manifest" title="Permanent link">&para;</a></h2>
+<p><code>write_manifest()</code> records every regular file in the store (excluding <code>.git/</code>, <code>.vintagelog-txn/</code>, <code>.vintagelog.lock</code>, <code>manifest.json</code>, and <code>*.tmp</code>) with its byte length, SHA-256 hash, non-empty line count (for <code>.jsonl</code> files), and <code>total_bytes</code>, and refuses to follow or hash symlinks.</p>
+<p><code>verify_manifest()</code> checks all of the following and returns clear verification error strings (never raising a traceback on malformed manifests or malformed observation/receipt logs):</p>
+<ol>
+<li><strong>Incomplete transaction check</strong>: flags any leftover <code>.vintagelog-txn/</code> directory until recovery runs.</li>
+<li><strong>Manifest schema and field types</strong>: root must be a JSON object with valid <code>dataset</code>, <code>schema_version</code> (<code>1</code>, <code>2</code>, or <code>3</code>), timezone-aware <code>generated_at</code>, <code>collector_commit</code> (<code>str | null</code>), integer <code>total_bytes</code>, and <code>files</code> map where every entry has non-negative integer <code>bytes</code>, 64-hex <code>sha256</code>, and mandatory integer <code>rows</code> for every <code>.jsonl</code> file.</li>
+<li><strong>Per-file integrity and totals</strong>: missing files, changed byte sizes or SHA-256 digests, <code>.jsonl</code> row-count mismatches, and <code>total_bytes</code> mismatch against the sum of listed file sizes.</li>
+<li><strong>Path safety, symlinks, and completeness</strong>: requires canonical relative POSIX keys (rejecting absolute paths, <code>..</code>, <code>./</code>, <code>//</code>, and backslashes), rejects symlinks anywhere in the store without following them, flags leftover <code>*.tmp</code> files, and flags any unlisted regular file on disk.</li>
+<li><strong>Raw archive provenance, receipt back-references, and <code>vintage_time</code></strong>: verifies via bounded streaming gzip decompression (capped at <code>MAX_RAW_DECOMPRESSED_BYTES = 8 MiB</code>) that every observation row in <code>obs/</code>, every compact confirmation receipt in <code>receipts/</code> (plus its <code>(base_run_id, base_source_order)</code> target in <code>obs/</code>), and every source entry (including paginated <code>raw_pages</code>) in <code>runs/</code> references a listed raw <code>.json.gz</code> archive whose decompressed body SHA-256 matches the recorded digest. Optional <code>vintage_time</code> on observations and receipts must be a timezone-aware ISO-8601 instant no later than <code>first_observed_time</code>.</li>
+<li><strong>Revision log consistency</strong>: verifies that every <code>revisions/&lt;source&gt;.jsonl</code> matches the revision log deterministically derived from <code>obs/&lt;source&gt;/*.jsonl</code> plus <code>receipts/&lt;source&gt;/*.jsonl</code>.</li>
+</ol>
+<h3 id="pre-collection-guard-recovery-missing-stores-and-external-trust-anchor">Pre-collection guard, recovery, missing stores, and external trust anchor<a class="headerlink" href="#pre-collection-guard-recovery-missing-stores-and-external-trust-anchor" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>collect.run()</code> and <code>collect.process()</code> acquire <code>Store.lock()</code>, call <code>Store.recover_if_needed()</code> to clean up or roll back any <code>.vintagelog-txn/</code> transaction left by an interrupted write, then verify any existing store with <code>verify_manifest()</code> <strong>before</strong> collecting, and <code>finalize()</code> verifies raw/receipt/revision consistency before writing <code>manifest.json</code>. An unrelated damaged store (or lock contention) raises <code>StoreIntegrityError</code> (CLI exit code <code>2</code>) rather than silently regenerating <code>manifest.json</code> over missing or corrupted files.</li>
+<li><strong>Missing <code>--store</code> directory</strong>: <code>vintagelog verify --store &lt;missing&gt;</code> exits <code>1</code> (<code>manifest.json missing</code>). <code>vintagelog check</code> and <code>vintagelog asof</code> treat a missing store directory as empty (exit <code>0</code>, empty report / <code>null</code>) and print a <code>warning: store directory does not exist:</code> notice to <code>stderr</code> so path typos do not go unnoticed.</li>
+<li><strong>Trust anchor</strong>: <code>manifest.json</code> detects accidental corruption and uncoordinated edits, but because it lives inside the same directory, authenticating <code>manifest.json</code> itself requires an external trust anchor such as a trusted (or signed) Git commit hash (<code>vintagelog-data@&lt;sha&gt;</code>).</li>
+</ul>
+<h2 id="6-optional-cloudflare-worker-github-oidc-hand-off">6. Optional Cloudflare Worker &amp; GitHub OIDC hand-off<a class="headerlink" href="#6-optional-cloudflare-worker-github-oidc-hand-off" title="Permanent link">&para;</a></h2>
+<p><code>worker/worker.js</code> fetches HTTPS URLs listed in <code>VINTAGELOG_SOURCES</code> on its Cron Trigger after validating safe unique source IDs and every URL against <code>VINTAGELOG_ALLOWED_ORIGINS</code> (rejecting embedded URL credentials, disallowed/private hosts including trailing-dot <code>localhost.</code> and IPv6 <code>fe80::/10</code>/<code>fc00::/7</code>, and all HTTP redirects) and stores unparsed raw responses (schema 2, millisecond timestamps, collision-resistant run IDs) in <code>VINTAGELOG_KV</code> with a 90-day TTL (configurable via <code>KEEP_S</code>, which must be an integer <code>&gt;= 60</code>).</p>
+<ul>
+<li><strong>Single-page Worker fetches</strong>: <code>worker/worker.js</code> fetches one configured URL per source and does <strong>not</strong> follow pagination links. When <code>ingest_worker_run()</code> replays a paginated source (<code>max_pages &gt; 1</code>), pagination is capped to 1 page while still recording <code>coverage</code> metadata and <code>coverage_truncated</code> warnings whenever <code>next_page</code> reports remaining pages. Use direct runner collection (<code>vintagelog collect</code> or <code>--backfill</code>) to fetch multi-page history.</li>
+</ul>
+<h3 id="shared-wire-byte-budget-overlap-cursor-and-gap-monitoring">Shared wire-byte budget, overlap cursor, and gap monitoring<a class="headerlink" href="#shared-wire-byte-budget-overlap-cursor-and-gap-monitoring" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Deliverable source size</strong>: the Worker reads up to 8 MiB per response, but a raw body must be smaller than 6 MiB to fit after base64 encoding. The exact maximum is <code>3 * floor(remaining_bytes / 4)</code> bytes, where the remaining 8 MiB budget excludes the JSON envelope (including space for a fully escaped continuation), run metadata, and other encoded sources. Before storing a run, the Worker drops the largest bodies first until it fits, marking each affected source with <code>response too large to deliver</code>. Smaller sources retain their original order and data.</li>
+<li><strong>Wire-byte budget and bounded KV pagination</strong>: <code>vintagelog.http.MAX_BYTES</code> and <code>worker/worker.js</code> <code>MAX_WIRE_BYTES</code> share an 8 MiB (8,388,608-byte) wire budget. Each <code>GET /runs</code> request performs at most one KV <code>list</code> call at Cloudflare KV's native page size (<code>KV_LIST_LIMIT = 1000</code>) and caps <code>kv.get()</code> reads at 32 unread runs per response (<code>MAX_READ_KEYS = 32</code>), returning <code>next_cursor</code>, an opaque <code>continuation</code> token when more KV keys remain, and <code>more</code>, while checking the final encoded UTF-8 reply byte length after any compaction across <code>runs</code>, <code>unsupported</code>, and <code>unreadable_runs</code> (and <code>vintagelog.landing.pull()</code> caps pulls at <code>MAX_PAGES = 100</code> response pages). If a single stored run exceeds the budget or contains corrupt KV JSON (<code>reason: "corrupt_json"</code>), the Worker reports it in <code>unsupported</code> with its <code>run_id</code> rather than throwing HTTP 500 or blocking subsequent healthy runs, and Python records the unsupported run in <code>runs/</code> and <code>status.json</code>.</li>
+<li><strong>Bounded overlap cursor and durable seen IDs</strong>: Because KV listings can expose a newer run before an older run becomes visible or readable, the landing client sends <code>after</code> shifted backward by a bounded overlap window (<code>DEFAULT_CURSOR_OVERLAP = 15 minutes</code>) before the highest seen <code>run_id</code> (and pending runs can only move the cursor earlier, never forward past <code>prev_high_water</code>) and deduplicates against durable run IDs in <code>runs/</code>. Keys listed by KV whose values temporarily return <code>null</code> are reported in <code>unreadable_runs</code>, tracked in <code>status.json</code> (<code>worker.pending_runs</code>) for up to <code>DEFAULT_PENDING_HORIZON</code> (24 hours), and moved to <code>worker.unreconciled_gaps</code> if still unreadable beyond the horizon. Remaining gap risk: a run whose <code>run_id</code> appears in KV strictly earlier than <code>high_water - overlap</code> after a newer run was already ingested—without ever appearing in <code>unreadable_runs</code>—lies outside the automatic overlap window and requires a manual cursor pull.
+    At the landing response cap, the collector ingests the validated prefix and reports the pull as incomplete.
+    When the prefix contains durably stored runs (including already-known or recorded unsupported runs),
+    <code>status.json</code> holds the last such <code>worker.resume_after</code> run ID for the next pull.
+    This defers overlap and pending-run reconciliation until the backlog scan finishes without a cap; an explicit
+    backfill overrides the resume cursor. A cap without any such run cannot advance it. Normal overlap, pending
+    recovery and the existing late-visibility limitation apply again after catch-up.</li>
+</ul>
+<h3 id="edge-versus-git-acquisition-clock-and-worker-url-precedence">Edge-versus-Git acquisition clock and Worker URL precedence<a class="headerlink" href="#edge-versus-git-acquisition-clock-and-worker-url-precedence" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Edge-versus-Git acquisition clock</strong>: For direct runner collections, <code>collected_time</code>, <code>first_observed_time</code>, and <code>available_time</code> record when the local or GitHub Actions process received the HTTP response. For Worker-fetched runs, those fields record when the <strong>Cloudflare Worker edge</strong> received the HTTP response, while <code>runs/&lt;YYYY-MM&gt;.jsonl</code> records <code>processed_at</code> when the GitHub Actions job ingested that run into the Git store (<code>vintagelog-data</code>). Downstream consumers that act only once a commit lands on the Git branch should use <code>processed_at</code> (or the Git commit timestamp) as their Git-branch visibility boundary.</li>
+<li><strong>CLI Worker URL precedence</strong>: <code>vintagelog collect</code> resolves the Worker base URL in strict order: <code>--worker URL</code> flag (pass <code>--worker ""</code> to disable) &gt; <code>VINTAGELOG_WORKER_URL</code> environment variable &gt; <code>[worker].url</code> in TOML config.</li>
+</ul>
+<h3 id="export-attribution-and-basis-labels">Export attribution and basis labels<a class="headerlink" href="#export-attribution-and-basis-labels" title="Permanent link">&para;</a></h3>
+<p><code>vintagelog asof</code> and <code>vintagelog check</code> carry source attribution resolved from <code>status.json</code> (and optional <code>--config</code> or observation metadata) into every downstream export:</p>
+<ul>
+<li>JSON outputs (<code>vintagelog asof --at ...</code>, with or without <code>--history</code>) include <code>"attribution"</code>, <code>"basis"</code>, and <code>"is_estimate"</code> fields on every returned observation object; <code>vintagelog check --format json</code> includes <code>"attribution"</code> per series.</li>
+<li>Daily CSV exports (<code>vintagelog asof --start ... --end ... --daily-at ...</code>) use uniform LF (<code>\n</code>) line endings, emit <code># attribution: ...</code> header comment line(s) immediately before the CSV column header (downstream readers should skip <code>#</code> comment lines, e.g. <code>pandas.read_csv(..., comment="#")</code> or filtering lines starting with <code>#</code> before <code>csv.DictReader</code>), and include <code>basis</code> and <code>is_estimate</code> columns; <code>vintagelog check</code> Markdown reports include an <code>Attribution:</code> summary and deterministic sorted dictionary keys.</li>
+</ul>
+<h3 id="oidc-authentication-and-credential-hygiene">OIDC authentication and credential hygiene<a class="headerlink" href="#oidc-authentication-and-credential-hygiene" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Required origin allowlists, pre-mint validation, and no redirects</strong>: <code>collect.process()</code> requires nonempty HTTPS origin allowlists for both the Worker (<code>worker.allowed_origins</code>) and GitHub OIDC token requests (<code>worker.oidc_request_origins</code>), validating the Worker URL <em>before</em> requesting a GitHub OIDC JWT and failing before issuing any request if either list is missing. When <code>worker.repository</code> is configured, <code>GITHUB_REPOSITORY</code> is required in the environment and must match. Both credentialed calls (<code>github_oidc_token()</code> and <code>landing.pull()</code>) refuse all HTTP redirects so each bearer token only ever goes to its intended origin.</li>
+<li><strong>Strict JWT and claim verification</strong>: <code>worker/worker.js</code> enforces RS256 (<code>RSASSA-PKCS1-v1_5</code> SHA-256), finite <code>NumericDate</code> checks on <code>exp</code>, <code>nbf</code>, and <code>iat</code> (malformed <code>nbf</code>/<code>iat</code> rejected; 60-second clock-skew leeway), optional <code>OIDC_MAX_TOKEN_AGE_S</code>, exact <code>iss</code>, <code>aud</code>, <code>repository</code>, <code>repository_owner_id</code>, optional <code>OIDC_REPOSITORY_ID</code>, exact-match <code>OIDC_WORKFLOW_REFS</code> (no prefix matching), and optional exact-match <code>OIDC_JOB_WORKFLOW_REFS</code> (<code>job_workflow_ref</code> for reusable workflows). Missing required OIDC settings fail closed (<code>503</code>).</li>
+<li><strong>JWKS origin pinning and rate-limited refresh</strong>: The Worker derives the JWKS URL strictly from the validated HTTPS <code>OIDC_ISSUER</code> origin (<code>/.well-known/jwks</code>), refuses redirects, enforces timeouts and a 256 KiB size limit, validates at least one RS256-eligible RSA JWK before caching (<code>JWKS_TTL_S</code>, clamped to <code>[1, 86400]</code>), coalesces concurrent in-flight fetches, and rate-limits forced refreshes on unknown <code>kid</code> with a 60-second cooldown.</li>
+<li><strong>KV exposure boundary</strong>: Any authorized job passing the Worker's OIDC checks can read all retained runs stored in <code>VINTAGELOG_KV</code>. Use a dedicated KV namespace (and Worker deployment) per OIDC audience or trust boundary.</li>
+<li><strong>Replay verification</strong>: <code>vintagelog.landing.replay()</code> validates Worker record shapes, timestamps, and base64/SHA-256 body digests and verifies that the Worker's fetched URL matches the configured source URL before replaying through <code>collect_source()</code>.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      MIT License
+    </div>
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.action.edit","content.code.copy","navigation.sections","navigation.top","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.3509a7a6.min.js"></script>
+      
+      
+    
+  </body>
+</html>

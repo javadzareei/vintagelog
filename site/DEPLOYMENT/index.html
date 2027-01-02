@@ -1,0 +1,1141 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="What did the data say at this moment? An append-only log of data vintages for honest backtests">
+      
+      
+      
+        <link rel="canonical" href="https://javadzareei.github.io/vintagelog/DEPLOYMENT/">
+      
+      
+      
+      
+        <link rel="prev" href="../DESIGN/">
+      
+      
+        <link rel="next" href="../ROADMAP/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="zensical-0.1.8">
+    
+    
+      
+        <title>Deployment - vintagelog</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.537d608f.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce((e,t)=>(e<<5)-e+t.charCodeAt(0),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="./.." title="vintagelog" class="md-header__button md-logo" aria-label="vintagelog" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            vintagelog
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Deployment
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/javadzareei/vintagelog" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    javadzareei/vintagelog
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="vintagelog" class="md-nav__button md-logo" aria-label="vintagelog" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    vintagelog
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/javadzareei/vintagelog" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    javadzareei/vintagelog
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../DESIGN/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Design and architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Deployment
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Deployment
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-repository-and-workflow-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. Repository and workflow setup
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Repository and workflow setup">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#branch-setup-and-repository-permissions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Branch setup and repository permissions
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-configuring-sources-vintagelogtoml" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. Configuring sources (<code>vintagelog.toml</code>)
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Configuring sources (vintagelog.toml)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#api-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        API keys
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-optional-cloudflare-worker-and-kv-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. Optional Cloudflare Worker and KV setup
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Optional Cloudflare Worker and KV setup">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#dedicated-kv-namespace-boundary" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Dedicated KV namespace boundary
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#worker-environment-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Worker environment variables
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sizing-retention-and-pull-frequency" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sizing retention and pull frequency
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#connecting-github-actions-to-the-worker" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Connecting GitHub Actions to the Worker
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-operational-behavior" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Operational behavior
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Operational behavior">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#optional-local-worker-smoke-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Optional local Worker smoke test
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ROADMAP/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Plans
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Plans
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrades/historical-vintage-import/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Historical vintage import
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-repository-and-workflow-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        1. Repository and workflow setup
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Repository and workflow setup">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#branch-setup-and-repository-permissions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Branch setup and repository permissions
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-configuring-sources-vintagelogtoml" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        2. Configuring sources (<code>vintagelog.toml</code>)
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Configuring sources (vintagelog.toml)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#api-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        API keys
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-optional-cloudflare-worker-and-kv-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        3. Optional Cloudflare Worker and KV setup
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Optional Cloudflare Worker and KV setup">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#dedicated-kv-namespace-boundary" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Dedicated KV namespace boundary
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#worker-environment-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Worker environment variables
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sizing-retention-and-pull-frequency" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sizing retention and pull frequency
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#connecting-github-actions-to-the-worker" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Connecting GitHub Actions to the Worker
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-operational-behavior" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        4. Operational behavior
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Operational behavior">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#optional-local-worker-smoke-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Optional local Worker smoke test
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+    <a href="https://github.com/javadzareei/vintagelog/edit/main/docs/DEPLOYMENT.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <span aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-file-pen" viewBox="0 0 24 24"><path d="M12.659 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v9.34"/><path d="M14 2v5a1 1 0 0 0 1 1h5M10.378 12.622a1 1 0 0 1 3 3.003L8.36 20.637a2 2 0 0 1-.854.506l-2.867.837a.5.5 0 0 1-.62-.62l.836-2.869a2 2 0 0 1 .506-.853z"/></svg>
+      </span>
+      <span class="md-visually-hidden">Edit this page</span>
+    </a>
+  
+  
+
+
+<h1 id="deploying-vintagelog">Deploying vintagelog<a class="headerlink" href="#deploying-vintagelog" title="Permanent link">&para;</a></h1>
+<p>This guide walks through deploying scheduled <code>vintagelog</code> collection in a GitHub repository, optionally paired with the zero-secret Cloudflare Worker (<code>worker/worker.js</code>) for edge collection and GitHub OIDC hand-off.</p>
+<h2 id="1-repository-and-workflow-setup">1. Repository and workflow setup<a class="headerlink" href="#1-repository-and-workflow-setup" title="Permanent link">&para;</a></h2>
+<p>Copy the template workflow and Treasury-only configuration into your data repository. Collection uses POSIX file locking and is supported on Linux and macOS.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>mkdir<span class="w"> </span>-p<span class="w"> </span>.github/workflows
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>cp<span class="w"> </span>examples/collect.yml<span class="w"> </span>.github/workflows/collect.yml
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>cp<span class="w"> </span>examples/vintagelog.toml<span class="w"> </span>vintagelog.toml
+</code></pre></div>
+<p>If your data repository does not vendor the <code>vintagelog</code> Python package itself, update the install step in <code>.github/workflows/collect.yml</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Install vintagelog (standard library only, no dependencies)</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">python -m pip install --no-deps "vintagelog==0.5.0"</span>
+</code></pre></div>
+<p>And update the <code>--config</code> path in the collection step to match where you placed <code>vintagelog.toml</code> (for example <code>--config vintagelog.toml</code>).</p>
+<h3 id="branch-setup-and-repository-permissions">Branch setup and repository permissions<a class="headerlink" href="#branch-setup-and-repository-permissions" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Orphan data branch (<code>vintagelog-data</code>)</strong>: <code>examples/collect.yml</code> keeps collected store files on <code>vintagelog-data</code>, separate from your code branch (<code>main</code>).<ul>
+<li>Before collecting, the workflow runs <code>git ls-remote --exit-code --heads origin refs/heads/vintagelog-data</code> to distinguish a genuinely missing branch (exit <code>2</code>, initialized cleanly as an unborn branch) from a transport or authentication failure (any other non-zero exit code, which fails the job immediately).</li>
+</ul>
+</li>
+<li><strong>Workflow permissions</strong>: Keep repository-wide default <code>GITHUB_TOKEN</code> permissions read-only (<code>permissions: {}</code> at top level). The template workflow grants <code>contents: write</code> and <code>id-token: write</code> solely to the <code>collect</code> job. It scopes GitHub authentication to the individual remote-read and push commands. Git checkout state and local Git configuration contain no stored HTTP authorization header.</li>
+<li><strong>Branch protection</strong>:<ul>
+<li>Require pull requests on <code>main</code> so workflow automation cannot push directly to code/config branches.</li>
+<li>Protect <code>vintagelog-data</code> against force pushes and deletions (<code>allow force pushes: false</code>) to preserve append-only history, while allowing the collection workflow (via <code>contents: write</code>) to push new commits.</li>
+</ul>
+</li>
+</ul>
+<h2 id="2-configuring-sources-vintagelogtoml">2. Configuring sources (<code>vintagelog.toml</code>)<a class="headerlink" href="#2-configuring-sources-vintagelogtoml" title="Permanent link">&para;</a></h2>
+<p>Use the Treasury-only configuration and matching Worker sources for a public deployment. To collect the Alternative.me Fear &amp; Greed Index, opt in with <code>examples/alternative-private.toml</code>, use a private data repository or obtain the provider's permission before publishing raw archives, and preserve the example's attribution in displays and exports. Use a separate Worker namespace if you enable edge collection for that data. <a href="https://alternative.me/crypto/fear-and-greed-index/">Alternative.me API rules</a> · <a href="https://alternative.me/terms/">Terms</a></p>
+<p>Each <code>[[sources]]</code> entry defines one upstream endpoint and one or more logical <code>[[sources.series]]</code> records.</p>
+<ul>
+<li>Required metadata: <code>id</code> (safe single-segment path name matching <code>[A-Za-z0-9_.-]+</code>, never <code>.</code> or <code>..</code>), <code>provider</code>, <code>url</code> (must be <code>https://</code> with no embedded credentials), <code>terms_url</code>, <code>attribution</code>, <code>parser</code>, and at least one <code>[[sources.series]]</code>.</li>
+<li>Timing and quality fields:<ul>
+<li><code>cadence</code>: <code>"daily"</code>, <code>"monthly"</code>, <code>"quarterly"</code>, or <code>"snapshot"</code>.</li>
+<li><code>assumed_lag_hours</code>: non-negative lag used <strong>only</strong> as an estimate for backfilled history under <code>basis="assumed"</code>. Leave it out when you have no evidence for a lag: backfilled rows are then dated from <code>published_time</code>, or from the time they were received, never from <code>event_time</code>. Set <code>0</code> only if values really are public at their <code>event_time</code>.</li>
+<li><code>stale_after_hours</code>: age threshold for flagging a newest live observation with <code>"stale"</code> in <code>issues</code>.</li>
+<li><code>source_stale_after_hours</code>: age threshold for <code>vintagelog check --fail-on-stale</code>.</li>
+<li><code>deadline_s</code>: optional limit in seconds on all pages and retries of one source in one run (default <code>600</code>). A page that would start after it is not fetched, and the source is reported as failed.</li>
+</ul>
+</li>
+<li>API key in a header: <code>headers</code> holds values that anyone may read. Put a key into an environment variable and name the variable in <code>headers_env</code>; see <a href="#api-keys">API keys</a>.</li>
+<li>Credentials in the URL: use a header if the provider accepts one. Some providers accept an API key only as a query parameter. The request is sent with it, but the stored <code>url</code> and <code>endpoint</code> values and the error messages hold <code>REDACTED</code> in its place. This happens by itself for common names (<code>key</code>, <code>token</code>, <code>secret</code>, <code>password</code>, <code>app_id</code>, <code>app_key</code>, <code>access_key</code>, <code>access_token</code>, <code>client_secret</code>, <code>signature</code> and similar ones, see <code>CREDENTIAL_PARAMS</code> in <code>vintagelog/redact.py</code>, and every name that ends in <code>api_key</code>; case, <code>-</code> and <code>_</code> do not matter). Name any other parameter that holds a key, for example <code>redact_params = ["UserID"]</code>. A name that is not in <code>url</code> or <code>backfill_url</code> is refused as a misspelling (with a request builder or paginator it is only a warning). In the Worker's <code>VINTAGELOG_SOURCES</code>, list the names that are in the Worker's own <code>url</code>: each side redacts only what it knows, and the Worker refuses its whole configuration when a name is not in that <code>url</code>. The check that a Worker fetches the configured URL does not see redacted values, so after a change of such a value update the Worker too. A Worker record is refused when a <code>;</code> follows the credential in the collector's URL, because the check would not see what comes after it: separate parameters with <code>&amp;</code>. Not covered are a key in the URL's path, a key inside a percent-encoded URL that is itself a parameter value (name that outer parameter), a key that the provider repeats in its response body (raw bodies are archived unchanged), and the configuration file itself, so do not commit a real key to a repository that others can read.</li>
+<li>Bounded pagination: set <code>pagination = "treasury"</code>, <code>max_pages</code>, and <code>backfill_max_pages</code> for paginated APIs such as U.S. Treasury Fiscal Data. Note that <code>worker/worker.js</code> fetches only a single configured URL per source without following pagination links; Worker replays cap pagination at 1 page (recording <code>coverage_truncated</code> warnings if more pages remain), so use direct runner collection or <code>--backfill</code> for multi-page history. A next-page URL longer than 8,192 characters is refused.</li>
+<li>Custom parsers: use built-in <code>"altme_fng"</code> / <code>"treasury_avg_rates"</code>, declarative <code>"json_records"</code> with <code>[sources.parser_options]</code>, a <code>"my_module:parse_fn"</code> import path, or a Python entry point in the <code>"vintagelog.sources"</code> group.</li>
+</ul>
+<h3 id="api-keys">API keys<a class="headerlink" href="#api-keys" title="Permanent link">&para;</a></h3>
+<p>The configuration file normally lives in Git, so it names the environment variable and not the key:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">[[sources]]</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"example"</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">headers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Accept</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">"application/json"</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="n">headers_env</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">X-Api-Key</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">"EXAMPLE_API_KEY"</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<p>In GitHub, add the key as a repository secret (<code>Settings -&gt; Secrets and variables -&gt; Actions -&gt; Secrets</code>) and pass it to the step "Collect observations" of the workflow, and to no other step:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Collect observations</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">env</span><span class="p">:</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">EXAMPLE_API_KEY</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ secrets.EXAMPLE_API_KEY }}</span>
+</code></pre></div>
+<ul>
+<li>The table takes the name of the variable (capital letters, digits and underscores), never the key itself: the name of a missing variable stands in the stored error. The variable holds the whole header value. For <code>Authorization</code>, that is <code>Bearer &lt;key&gt;</code> including the first word.</li>
+<li>It is read when a request is made. <code>check</code>, <code>asof</code>, <code>revisions</code> and <code>verify</code> work without it, and so does storing a Worker run. If it is missing or empty, that source fails with an error that names the variable, and the other sources go on.</li>
+<li>The value is not written to the store or printed. It is sent to the host of <code>url</code>, and with <code>--backfill</code> to the host of <code>backfill_url</code>; no redirect or next-page link takes it to another one. A response body is archived unchanged, so check that the provider does not repeat the key in it.</li>
+<li>Keep keys out of <code>url</code>. Request URLs are stored with the data, and only the parameters described above are redacted.</li>
+<li>The Worker does not read <code>headers_env</code>. Give it the header in its own <code>VINTAGELOG_SOURCES</code>, and store that variable as an encrypted secret (<code>npx wrangler secret put VINTAGELOG_SOURCES</code>) instead of writing it to <code>wrangler.toml</code>.</li>
+</ul>
+<h2 id="3-optional-cloudflare-worker-and-kv-setup">3. Optional Cloudflare Worker and KV setup<a class="headerlink" href="#3-optional-cloudflare-worker-and-kv-setup" title="Permanent link">&para;</a></h2>
+<p>The Cloudflare Worker (<code>worker/worker.js</code>) runs on a Cron Trigger from a second network location, archives single-request raw HTTP responses in Cloudflare KV, and serves them to GitHub Actions over <code>GET /runs</code> authenticated by short-lived GitHub OIDC JWTs. Source fetches stop after one upstream page. The separate <code>GET /runs</code> export lists at most one KV page (native page size, up to 1,000 keys) and caps <code>kv.get()</code> reads at 32 unread runs per request. Continue while <code>more</code> is true, carrying the run ID in <code>next_cursor</code> and any opaque <code>continuation</code> returned. A page can be empty or contain only unreadable keys. The collector keeps unreadable keys pending for a later pull, and records permanently unsupported runs separately.</p>
+<h3 id="dedicated-kv-namespace-boundary">Dedicated KV namespace boundary<a class="headerlink" href="#dedicated-kv-namespace-boundary" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p><strong>Security note:</strong> Any GitHub Actions job passing the Worker's OIDC checks can read <strong>all</strong> retained runs stored in that Worker's <code>VINTAGELOG_KV</code> binding. Always create a dedicated KV namespace (and Worker deployment) per OIDC audience or dataset trust boundary.</p>
+</blockquote>
+<p>Create a KV namespace in Cloudflare and configure <code>wrangler.toml</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"vintagelog-worker"</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">main</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"worker/worker.js"</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">compatibility_date</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"2026-01-01"</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="k">[triggers]</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="n">crons</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"0 */6 * * *"</span><span class="p">]</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="k">[[kv_namespaces]]</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="n">binding</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"VINTAGELOG_KV"</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"&lt;YOUR_KV_NAMESPACE_ID&gt;"</span>
+</code></pre></div>
+<h3 id="worker-environment-variables">Worker environment variables<a class="headerlink" href="#worker-environment-variables" title="Permanent link">&para;</a></h3>
+<p>All Worker configuration is read from environment variables:</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>VINTAGELOG_KV</code></td>
+<td>Yes</td>
+<td>Cloudflare KV namespace binding.</td>
+</tr>
+<tr>
+<td><code>VINTAGELOG_SOURCES</code></td>
+<td>Yes</td>
+<td>JSON array of <code>[id, url]</code> or <code>{id, url, headers?, redact_params?}</code> objects (unique safe source IDs <code>[A-Za-z0-9_.-]+</code>, <code>https://</code> only, no credentials). Each entry fetches one URL without pagination.</td>
+</tr>
+<tr>
+<td><code>VINTAGELOG_ALLOWED_ORIGINS</code></td>
+<td>Yes</td>
+<td>JSON array or comma-separated exact <code>https://</code> origin allowlist for source fetches (e.g. <code>https://api.fiscaldata.treasury.gov</code> for the default workflow). Redirects and private/loopback hosts are refused.</td>
+</tr>
+<tr>
+<td><code>OIDC_REPOSITORY</code></td>
+<td>Yes</td>
+<td>Exact GitHub repository slug (<code>owner/repo</code>).</td>
+</tr>
+<tr>
+<td><code>OIDC_REPOSITORY_OWNER_ID</code></td>
+<td>Yes</td>
+<td>Numeric GitHub owner id (<code>gh api users/&lt;owner&gt; --jq .id</code> or <code>gh api orgs/&lt;org&gt; --jq .id</code>).</td>
+</tr>
+<tr>
+<td><code>OIDC_WORKFLOW_REFS</code></td>
+<td>Yes</td>
+<td>JSON array or comma-separated <strong>exact</strong> protected workflow refs (e.g. <code>owner/repo/.github/workflows/collect.yml@refs/heads/main</code>). Prefix matching is not used.</td>
+</tr>
+<tr>
+<td><code>OIDC_REPOSITORY_ID</code></td>
+<td>Optional</td>
+<td>Numeric GitHub repository id (<code>gh api repos/owner/repo --jq .id</code>) for rename/recreation protection.</td>
+</tr>
+<tr>
+<td><code>OIDC_JOB_WORKFLOW_REFS</code></td>
+<td>Optional</td>
+<td>Exact <code>job_workflow_ref</code> allowlist when invoking shared reusable workflows.</td>
+</tr>
+<tr>
+<td><code>OIDC_AUDIENCE</code></td>
+<td>Optional</td>
+<td>Expected JWT <code>aud</code> claim (default: <code>"vintagelog"</code>).</td>
+</tr>
+<tr>
+<td><code>OIDC_ISSUER</code></td>
+<td>Optional</td>
+<td>Trusted HTTPS OIDC issuer origin (default: <code>"https://token.actions.githubusercontent.com"</code>).</td>
+</tr>
+<tr>
+<td><code>OIDC_MAX_TOKEN_AGE_S</code></td>
+<td>Optional</td>
+<td>Maximum allowed age of the JWT from <code>iat</code>, in seconds (clock-skew leeway is <code>60</code> seconds).</td>
+</tr>
+<tr>
+<td><code>JWKS_TTL_S</code></td>
+<td>Optional</td>
+<td>JWKS cache TTL in seconds, clamped to <code>[1, 86400]</code> (default: <code>3600</code>).</td>
+</tr>
+<tr>
+<td><code>KEEP_S</code></td>
+<td>Optional</td>
+<td>KV entry retention TTL in seconds; must be an integer <code>&gt;= 60</code> (default: <code>7776000</code> = 90 days). Pull more often than this, or runs expire before the collector reads them.</td>
+</tr>
+<tr>
+<td><code>USER_AGENT</code></td>
+<td>Optional</td>
+<td>Custom HTTP <code>User-Agent</code> header for upstream fetches.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="sizing-retention-and-pull-frequency">Sizing retention and pull frequency<a class="headerlink" href="#sizing-retention-and-pull-frequency" title="Permanent link">&para;</a></h3>
+<p>The landing client accepts at most 100 <code>GET /runs</code> responses per pull. Two limits
+share this response budget:</p>
+<ul>
+<li><strong>Retained keys:</strong> KV listing starts at the beginning of the retained <code>run/</code> keys,
+    even for an incremental pull. At up to 1,000 keys per response, 100,000 retained
+    keys is an upper bound, not a guaranteed capacity. Keep runs per day × retention
+    days well below it.</li>
+<li><strong>Unread runs:</strong> at most 32 unread keys are read per response, so even a cold pull
+    or backlog can read at most 3,200 unread runs in 100 responses. Scanning older keys,
+    replaying a partially read KV page, the response byte budget, and the collector's
+    overlap window can consume the budget sooner. Leave headroom for all of these.</li>
+</ul>
+<p>With the example six-hour cron (4 runs/day) and the default 90-day retention,
+about 360 keys are retained, even if none has been read yet. With a one-minute
+cron (1,440 runs/day), the same retention keeps about 129,600 keys, passing
+100,000 after about 69 days; even before that, a backlog reaches 3,200 runs in
+2 days, 5 hours and 20 minutes. For a one-minute cron, 30-day retention
+(<code>KEEP_S=2592000</code>) would keep about 43,200 keys, and hourly pulls would normally
+add about 60 unread runs per pull (plus overlap). These estimates assume one
+stored run per trigger; actual limits depend on listing and response sizes.</p>
+<p>If the last allowed response still reports more data, <code>landing.pull()</code> raises
+<code>PullLimitError</code> with the validated run prefix. The collector stores that prefix
+(and any reported unsupported runs), marks the pull incomplete
+(<code>worker.last_pull_ok=false</code>), and records <code>worker.resume_after</code> as the last
+returned run ID that is durably stored, even if the run was already known.
+The next pull resumes after that ID. A capped pull remains an error; if no
+run was returned or recorded as unsupported, the resume cursor does not advance.
+While catching up, forward progress takes precedence over overlap and pending-run
+reconciliation; normal overlap and pending-run recovery resume once the scan
+completes. Explicit backfills still take precedence.
+Pull more often or slow the Worker cron to reduce future backlogs; choose a
+smaller <code>KEEP_S</code> to bound retained keys. Shorter retention can expire unread
+runs, so choose it with the required recovery window in mind. Retention changes
+do not retroactively shorten existing KV entries' TTLs.</p>
+<h3 id="connecting-github-actions-to-the-worker">Connecting GitHub Actions to the Worker<a class="headerlink" href="#connecting-github-actions-to-the-worker" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Set the repository variable <code>VINTAGELOG_WORKER_URL</code> in GitHub (<code>Settings -&gt; Secrets and variables -&gt; Actions -&gt; Variables</code>) to your Worker's <code>https://...workers.dev</code> origin.</li>
+<li>
+<p>Configure both exact HTTPS origin allowlists in <code>vintagelog.toml</code>, or set the comma-separated repository variables <code>VINTAGELOG_WORKER_ALLOWED_ORIGINS</code> and <code>VINTAGELOG_OIDC_REQUEST_ORIGINS</code> forwarded by the template. Replace the example hosts with the Worker address and the trusted origin of the runner's <code>ACTIONS_ID_TOKEN_REQUEST_URL</code>. The request origin is where the runner sends its request credential. Use the configured runner origin and verify it independently before enabling the workflow. The collector fails before issuing any request when either required list is missing.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">[worker]</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">allowed_origins</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"https://vintagelog-worker.example.workers.dev"</span><span class="p">]</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">oidc_request_origins</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"https://oidc-runner.example.com"</span><span class="p">]</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">audience</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"vintagelog"</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="n">repository</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"your-org/your-repo"</span>
+</code></pre></div>
+</li>
+<li>
+<p>Nonempty allowlist environment variables override the TOML lists for the CLI. Worker URL precedence: <code>--worker URL</code> flag &gt; <code>VINTAGELOG_WORKER_URL</code> environment variable &gt; <code>[worker].url</code> in TOML. Passing <code>--worker ""</code> explicitly disables the Worker for a run. When <code>repository</code> is configured, <code>GITHUB_REPOSITORY</code> is required in the environment and must match before requesting a JWT.</p>
+</li>
+</ol>
+<h2 id="4-operational-behavior">4. Operational behavior<a class="headerlink" href="#4-operational-behavior" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Store locking and recovery</strong> — Collection and all store writes are supported on Linux and macOS with POSIX advisory locks. Keep each store on a filesystem that supports locking its directory. A collector takes an exclusive lock across recovery, collection, and manifest replacement. A competing collector exits with code 2. As-of readers use a shared lock with a 60-second default wait, configurable with <code>--read-timeout</code>, and verify the bytes they read against the committed manifest. Read-only platforms without POSIX locking use manifest verification. When rollback fails, keep the directory named in the error intact so the next writer can recover it before proceeding. GitHub Actions also serializes its collectors using <code>concurrency.group</code> in <code>examples/collect.yml</code>.</li>
+<li><strong>Edge-versus-Git acquisition clock</strong>: For Worker-fetched runs, <code>collected_time</code>, <code>first_observed_time</code>, and <code>available_time</code> record when the Cloudflare Worker edge received the HTTP response, while <code>runs/&lt;YYYY-MM&gt;.jsonl</code> records <code>processed_at</code> when the GitHub Actions job ingested that run into <code>vintagelog-data</code>. Consumers that act only after a Git commit lands on <code>vintagelog-data</code> should treat <code>processed_at</code> (or the Git commit timestamp) as their downstream visibility boundary.</li>
+<li><strong>Provider refusal behavior (<code>403</code> / <code>451</code>)</strong>: HTTP <code>403</code> and <code>451</code> responses are terminal in both Python and the Worker. They are never retried, never worked around, and never retried via direct runner fallback in the same run if the Worker already received a <code>403</code> or <code>451</code>.</li>
+<li><strong>Partial success and exit codes</strong>:<ul>
+<li><code>0</code>: every requested due/replayed source produced usable observations (or <code>--allow-partial</code> was passed and at least one requested source succeeded) and any configured Worker pull either succeeded or was fully recovered by direct fallback for all requested sources.</li>
+<li><code>1</code>: one or more requested sources failed transport, parsing, or produced zero usable observations (or all sources failed even with <code>--allow-partial</code>), or a configured Worker pull failed without full direct fallback recovery. The workflow commits the failure audit and <code>status.json</code> first, then exits <code>1</code> to alert operators.</li>
+<li><code>2</code>: existing store failed <code>verify_manifest()</code> before collection, failed consistency checks before finalization, was locked by another writer, or CLI arguments/config were invalid; the workflow refuses to commit over a damaged or locked store.</li>
+</ul>
+</li>
+<li><strong>Manifest trust</strong>: <code>manifest.json</code> verifies file completeness, byte sizes, SHA-256 digests, JSONL row counts, canonical paths, symlink and leftover <code>.tmp</code> refusal, bounded streaming raw gzip body digests, and derived revisions. Authenticate <code>manifest.json</code> itself using the external Git commit hash (for example <code>vintagelog-data@&lt;commit-sha&gt;</code>).</li>
+<li><strong>KV eventual consistency</strong>: The landing client pulls with a bounded 15-minute overlap window (<code>DEFAULT_CURSOR_OVERLAP</code>) and tracks temporarily unreadable KV keys in <code>status.json</code> (<code>worker.pending_runs</code> -&gt; <code>worker.unreconciled_gaps</code> after 24 hours). Any key whose list visibility lags further than 15 minutes requires a manual <code>landing.pull(..., after=...)</code> backfill.</li>
+</ul>
+<h3 id="optional-local-worker-smoke-test">Optional local Worker smoke test<a class="headerlink" href="#optional-local-worker-smoke-test" title="Permanent link">&para;</a></h3>
+<p>From the repository root, with Node.js 24+ and Python 3.11+:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>npm<span class="w"> </span>--prefix<span class="w"> </span>worker/smoke<span class="w"> </span>ci<span class="w"> </span>--ignore-scripts
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>npm<span class="w"> </span>--prefix<span class="w"> </span>worker/smoke<span class="w"> </span><span class="nb">test</span>
+</code></pre></div>
+<p>Set <code>PYTHON</code> to your Python executable if it is not available as <code>python</code>.
+This test runs a cron event in Miniflare with an in-memory KV namespace and synthetic provider and
+identity responses. It exports the resulting run through <code>GET /runs</code> and hands its response to Python's
+<code>landing.pull()</code> and <code>landing.replay()</code>. The successful response and the <code>403</code>/<code>451</code> refusals are
+checked without contacting providers, GitHub, or a deployed Worker. The test uses a local entrypoint
+that re-exports the Worker's default handler, so it does not validate the production Wrangler bundle.
+The npm install is optional and separate from the dependency-free Worker unit tests.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      MIT License
+    </div>
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.action.edit","content.code.copy","navigation.sections","navigation.top","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.3509a7a6.min.js"></script>
+      
+      
+    
+  </body>
+</html>

@@ -4,6 +4,7 @@
 [![Python](https://img.shields.io/pypi/pyversions/vintagelog)](https://pypi.org/project/vintagelog/)
 [![CI](https://github.com/javadzareei/vintagelog/actions/workflows/ci.yml/badge.svg)](https://github.com/javadzareei/vintagelog/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/javadzareei/vintagelog/blob/main/LICENSE)
+> Documentation: https://javadzareei.github.io/vintagelog/ (built from `docs/`; the site itself is not published yet)
 
 **Your backtest knew numbers before they were published. vintagelog records what you could actually have known, and when.**
 
