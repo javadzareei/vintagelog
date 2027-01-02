@@ -51,6 +51,20 @@ def do_import(tmp_path: Path, body: str = BASE, **overrides) -> Store:
     return store
 
 
+def do_import_kwargs(tmp_path: Path, **overrides) -> dict:
+    return dict(
+        source=overrides.get("source", "gdp-history"),
+        series=overrides.get("series", "GDP"),
+        period_column="period",
+        vintage_column="published",
+        value_column="value",
+        terms_url=TERMS,
+        attribution=ATTRIBUTION,
+        release_time=overrides.get("release_time"),
+        release_tz=overrides.get("release_tz", "UTC"),
+    )
+
+
 def test_import_end_to_end_and_verify(tmp_path: Path) -> None:
     store = do_import(tmp_path)
     assert store.verify_manifest() == []
@@ -151,7 +165,8 @@ def test_conflicting_value_for_same_period_and_publication_stops(tmp_path: Path)
     conflicting = "period,published,value\n2024-01-31,2024-03-20,55.0\n"
     with pytest.raises(VintageImportError) as excinfo:
         do_import(tmp_path, conflicting)
-    assert "already stored with value 99.0" in str(excinfo.value)
+    assert "the value 55.0" in str(excinfo.value)
+    assert "record 2 of the store has 99.0" in str(excinfo.value)
     # The store is unchanged: no new rows, manifest still consistent.
     assert store.verify_manifest() == []
 
@@ -274,3 +289,63 @@ def test_cli_import_then_asof(tmp_path: Path) -> None:
     assert doc["value"] == 99.0
     assert doc["attribution"] == ATTRIBUTION
     assert doc["is_estimate"] is True
+
+
+def test_non_finite_numbers_are_treated_as_missing(tmp_path: Path) -> None:
+    store = do_import(tmp_path)
+    extra = "period,published,value\n2024-02-28,2024-04-20,nan\n2024-02-28,2024-04-21,inf\n2024-02-28,2024-04-22,1_000\n"
+    result = import_vintages(store, make_csv(tmp_path, extra), **do_import_kwargs(tmp_path))
+    assert result.imported == 3
+    rows = [r for r in store.observations("gdp-history") if r["published_time"].startswith("2024-04-2")]
+    assert all(r["validation"] == "fail" and r["value_norm"] is None for r in rows)
+
+
+def test_naive_publication_time_uses_release_tz(tmp_path: Path) -> None:
+    kwargs = do_import_kwargs(tmp_path)
+    kwargs["release_tz"] = "-05:00"
+    store = do_import(tmp_path)
+    extra = "period,published,value\n2024-01-31,2024-02-13 08:30,80.0\n"
+    result = import_vintages(store, make_csv(tmp_path, extra), **kwargs)
+    rows = [r for r in store.observations("gdp-history") if r["value"] == 80.0]
+    assert rows[0]["published_time"].startswith("2024-02-13T13:30:00")
+
+
+def test_bad_dates_and_options_come_back_with_our_own_text(tmp_path: Path) -> None:
+    store = do_import(tmp_path)
+    bad = "period,published,value\n2024-02-31,2024-04-10,90.0\n"
+    with pytest.raises(VintageImportError) as excinfo:
+        do_import(tmp_path, bad)
+    assert "line 2" in str(excinfo.value) and "not a real date" in str(excinfo.value)
+    with pytest.raises(VintageImportError) as excinfo:
+        do_import(tmp_path, release_tz="+99:00")
+    assert "--release-tz" in str(excinfo.value) and "not a real UTC offset" in str(excinfo.value)
+    # A release time with leading blanks now works instead of dying on int().
+    result = do_import(tmp_path, release_time=" 08:30")
+    assert store.verify_manifest() == []
+
+
+def test_two_missing_spellings_for_one_publication_do_not_stop(tmp_path: Path) -> None:
+    store = do_import(tmp_path)
+    more = "period,published,value\n2024-02-29,2024-03-12,.\n"
+    result = import_vintages(store, make_csv(tmp_path, more), **do_import_kwargs(tmp_path))
+    assert result.already_there == 1 and result.imported == 0
+
+
+def test_two_lines_of_one_file_with_different_values_name_both_lines(tmp_path: Path) -> None:
+    store = do_import(tmp_path)
+    more = "period,published,value\n2024-01-31,2024-04-10,10.0\n2024-01-31,2024-04-10,11.0\n"
+    with pytest.raises(VintageImportError) as excinfo:
+        import_vintages(store, make_csv(tmp_path, more), **do_import_kwargs(tmp_path))
+    text = str(excinfo.value)
+    assert "line 3" in text and "line 2 of the file" in text and "10.0" in text
+
+
+def test_a_source_the_collectors_fetch_is_refused(tmp_path: Path) -> None:
+    store = Store(tmp_path / "store")
+    doc = store.status()
+    doc.setdefault("sources", {})["bls-cps"] = {"consecutive_failures": 0, "kind": "collector"}
+    store.write_json("status.json", doc)
+    other = make_csv(tmp_path, BASE)
+    with pytest.raises(VintageImportError) as excinfo:
+        import_vintages(store, other, **{**do_import_kwargs(tmp_path), "source": "bls-cps"})
+    assert "already collected" in str(excinfo.value)
